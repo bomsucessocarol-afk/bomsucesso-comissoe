@@ -144,7 +144,7 @@ footer{color:var(--muted);font-size:12px}
 var COLS=[
   {id:'andamento',nome:'ANDAMENTO PORT',dica:'A portabilidade, da digitação até o saldo voltar (etapas 1 a 4)'},
   {id:'saldopago',nome:'SALDO PAGO',dica:'Banco quitou o saldo; aguardando margem (etapas 5 e 6)'},
-  {id:'portpaga',nome:'ANDAMENTO REFIN PORT',dica:'Só você move para cá, quando a portabilidade seguiu e quitou. Aqui acompanha o Refin (etapa 7)'},
+  {id:'portpaga',nome:'ANDAMENTO REFIN PORT',dica:'Portabilidade paga; aqui acompanha o Refin (etapa 7). Você ou o agente movem para cá'},
   {id:'pagos',nome:'PAGO (FINALIZADO OPERAÇÃO)',dica:'Valor liberado ao cliente'}
 ];
 var ORDER=['andamento','saldopago','portpaga','pagos'];
@@ -414,7 +414,7 @@ var DEFAULT_CFG={metas:{},metaBase:'comissao',realista:80,diasParado:5,defModali
 var S={cards:{},cfg:clone(DEFAULT_CFG),month:todayStr().slice(0,7),showSent:false,mode:'local'};
 var DB=null,Q=Promise.resolve(),dragId=null,pend=0;
 /* Quando esta página roda dentro do sistema (FinanceControl), ela usa o mesmo Supabase e a mesma lista de bancos dele */
-var PAR=null;try{if(window.parent&&window.parent!==window&&typeof window.parent.portabListas==='function')PAR=window.parent;}catch(e){PAR=null;}
+var PAR=null;try{if(window.parent&&window.parent!==window&&typeof window.parent.portabListas==='function'&&typeof window.parent.portabSb==='function')PAR=window.parent;}catch(e){PAR=null;}
 
 function clone(o){return JSON.parse(JSON.stringify(o));}
 function mergeCfg(saved){
@@ -488,8 +488,8 @@ function sbWrap(sb){
 }
 var sbAviso=false;
 async function loadSb(){
-  if(pend>0||!PAR||!PAR.sbClient)return;
-  var r;try{r=await PAR.sbClient.from('portabilidades').select('*');}catch(e){r={error:e};}
+  var sb=PAR&&PAR.portabSb();if(pend>0||!sb)return;
+  var r;try{r=await sb.from('portabilidades').select('*');}catch(e){r={error:e};}
   if(r.error){
     if(!sbAviso){sbAviso=true;toast('A tabela "portabilidades" ainda não existe no Supabase. Rode o arquivo migration_portabilidade.sql. Enquanto isso, o que você fizer fica só neste navegador.');}
     DB=null;S.mode='local';setFoot();return;
@@ -498,14 +498,15 @@ async function loadSb(){
   (r.data||[]).forEach(function(row){if(row.id==='__config__')cfg=row.dados;else if(row.dados)m[row.id]=row.dados;});
   if(!Object.keys(m).length&&Object.keys(S.cards).length&&!cfg){ /* primeira vez: sobe o que já existia neste navegador */
     Object.keys(S.cards).forEach(function(id){if(!S.cards[id].exemplo)DB.doc('cards/'+id).set(S.cards[id]).catch(function(){});});
-    m=S.cards;
+    DB.doc('config/main').set(clone(S.cfg)).catch(function(){});
+    m=S.cards;cfg=S.cfg;
   }
   S.cards=m;if(cfg)S.cfg=mergeCfg(cfg);applyParentLists();localSave();fillMonths();renderAll();
 }
 async function initSb(){
-  try{if(!PAR.sbClient&&typeof PAR.initSupabase==='function')PAR.initSupabase();}catch(e){}
-  if(!PAR.sbClient){toast('Sem conexão com o banco agora. Mostrando a cópia deste navegador.');return;}
-  DB=sbWrap(PAR.sbClient);S.mode='sb';setFoot();
+  var sb=null;try{sb=PAR.portabSb();}catch(e){}
+  if(!sb){toast('Sem conexão com o banco agora. Mostrando a cópia deste navegador.');return;}
+  DB=sbWrap(sb);S.mode='sb';setFoot();
   await loadSb();
   window.addEventListener('focus',loadSb);
   setInterval(loadSb,90000);

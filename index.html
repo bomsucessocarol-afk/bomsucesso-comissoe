@@ -7381,6 +7381,8 @@ async function _fazerBackupDiario() {
 }
 
 // ══════ PONTE COM A ABA PORTABILIDADE ══════
+// Entrega a conexão do Supabase para a aba Portabilidade (a variável sbClient não fica visível de fora)
+function portabSb() { try { if(!sbClient) initSupabase(); } catch(e) {} return sbClient || null; }
 // Listas que a aba Portabilidade usa (as mesmas do formulário Lançar), garantindo os valores padrão da portabilidade
 function portabListas() {
   const com = (arr, extras) => { const l = Array.isArray(arr) ? arr.slice() : []; extras.forEach(x => { if(!l.includes(x)) l.push(x); }); return l; };
