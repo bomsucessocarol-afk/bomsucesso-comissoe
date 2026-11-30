@@ -2063,6 +2063,7 @@ html { scroll-behavior: smooth; }
       <button class="bs-sub-btn active" onclick="bsTab('resumo',this)" style="background:#FBAD09;color:#383772;border:none;border-radius:7px;padding:9px 16px;font-family:'Montserrat',sans-serif;font-weight:700;font-size:0.75rem;cursor:pointer;white-space:nowrap;">📊 Resumo</button>
       <button class="bs-sub-btn" onclick="bsTab('lancar',this)" style="background:rgba(255,255,255,0.15);color:#fff;border:none;border-radius:7px;padding:9px 16px;font-family:'Montserrat',sans-serif;font-weight:700;font-size:0.75rem;cursor:pointer;white-space:nowrap;">➕ Lançar</button>
       <button class="bs-sub-btn" onclick="bsTab('clientes',this)" style="background:rgba(255,255,255,0.15);color:#fff;border:none;border-radius:7px;padding:9px 16px;font-family:'Montserrat',sans-serif;font-weight:700;font-size:0.75rem;cursor:pointer;white-space:nowrap;">👥 Clientes</button>
+      <button class="bs-sub-btn" onclick="bsTab('portabilidade',this)" style="background:rgba(255,255,255,0.15);color:#fff;border:none;border-radius:7px;padding:9px 16px;font-family:'Montserrat',sans-serif;font-weight:700;font-size:0.75rem;cursor:pointer;white-space:nowrap;">🔁 Portabilidade</button>
       <button class="bs-sub-btn" onclick="bsTab('simulador',this)" style="background:rgba(255,255,255,0.15);color:#fff;border:none;border-radius:7px;padding:9px 16px;font-family:'Montserrat',sans-serif;font-weight:700;font-size:0.75rem;cursor:pointer;white-space:nowrap;">🧮 Simulador</button>
       <button class="bs-sub-btn" onclick="bsTab('relatorio',this)" style="background:rgba(255,255,255,0.15);color:#fff;border:none;border-radius:7px;padding:9px 16px;font-family:'Montserrat',sans-serif;font-weight:700;font-size:0.75rem;cursor:pointer;white-space:nowrap;">📋 Relatório</button>
       <button class="bs-sub-btn" onclick="bsTab('pipeline',this)" style="background:rgba(255,255,255,0.15);color:#fff;border:none;border-radius:7px;padding:9px 16px;font-family:'Montserrat',sans-serif;font-weight:700;font-size:0.75rem;cursor:pointer;white-space:nowrap;">🗂️ Pipeline</button>
@@ -2358,6 +2359,11 @@ html { scroll-behavior: smooth; }
         </div>
       </div>
 
+      <div class="form-grupo">
+        <label>Banco Portado <span style="font-weight:400;font-size:0.65rem;color:var(--cinza);">(só portabilidade)</span></label>
+        <input type="text" id="f-banco-portado" placeholder="Ex: PAN" autocomplete="off"
+          oninput="this.value=this.value.toUpperCase()">
+      </div>
       <div class="form-grupo">
         <label>Promotora <span style="font-weight:400;font-size:0.65rem;color:var(--azul);">(clique para editar lista)</span></label>
         <input type="hidden" id="f-promotora" value="">
@@ -2767,6 +2773,12 @@ html { scroll-behavior: smooth; }
 </div>
 
 <!-- ══════════ ABA PIPELINE [ITEM 2] ══════════ -->
+<!-- ══════════ ABA PORTABILIDADE (acompanhamento do Digitador até pagar) ══════════ -->
+<div class="tab-content" id="aba-portabilidade">
+  <iframe id="portab-frame" title="Portabilidade" data-src="portabilidade.html"
+    style="width:100%;height:calc(100vh - 150px);min-height:640px;border:0;border-radius:12px;background:#F3F4FA;"></iframe>
+</div>
+
 <div class="tab-content" id="aba-pipeline">
   <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:18px;">
     <div>
@@ -3037,6 +3049,10 @@ html { scroll-behavior: smooth; }
       <div class="form-grupo">
         <label>Banco / Financeira</label>
         <input type="text" id="e-banco" placeholder="Ex: FACTA">
+      </div>
+      <div class="form-grupo">
+        <label>Banco Portado</label>
+        <input type="text" id="e-banco-portado" placeholder="Ex: PAN">
       </div>
       <div class="form-grupo">
         <label>Promotora</label>
@@ -5142,6 +5158,7 @@ function bsTab(nome, btn) {
     sincronizarMesBS();
     renderTabela();
   }
+  if(nome==='portabilidade'){ const fr=document.getElementById('portab-frame'); if(fr && !fr.getAttribute('src')) fr.setAttribute('src', fr.getAttribute('data-src')); }
   if(nome==='relatorio') renderRelatorio();
   if(nome==='resumo') { sincronizarMesBS(); renderResumo(); }
   if(nome==='pipeline') { sincronizarMesBS(); renderPipeline(); }
@@ -5514,6 +5531,7 @@ async function supabaseSalvar(row) {
       valor_parcela:    row.valor_parcela != null && row.valor_parcela !== '' ? parseFloat(row.valor_parcela) : null,
       obs:              row.obs || null
     };
+    if(row.banco_portado) dados.banco_portado = row.banco_portado;
     const { error } = await sbClient.from('lancamentos').upsert(dados, {onConflict:'id'});
     if(error) { console.warn('Supabase save error:', error); return false; }
     return true;
@@ -7004,7 +7022,7 @@ function calcularComissao() {
 
 function limparFormulario() {
   // Limpa inputs simples
-  ['f-data-pg','f-data-comissao-rec','f-nome','f-valor','f-perc','f-pact-fixo'].forEach(id => {
+  ['f-data-pg','f-data-comissao-rec','f-nome','f-valor','f-perc','f-pact-fixo','f-banco-portado'].forEach(id => {
     const el = document.getElementById(id);
     if(el) el.value = '';
   });
@@ -7362,6 +7380,79 @@ async function _fazerBackupDiario() {
   } catch(e) { console.warn('[Backup diário]', e); }
 }
 
+// ══════ PONTE COM A ABA PORTABILIDADE ══════
+// Listas que a aba Portabilidade usa (as mesmas do formulário Lançar), garantindo os valores padrão da portabilidade
+function portabListas() {
+  const com = (arr, extras) => { const l = Array.isArray(arr) ? arr.slice() : []; extras.forEach(x => { if(!l.includes(x)) l.push(x); }); return l; };
+  return {
+    modalidades: com(listaModalidades, ['INSS']),
+    tipos:       com(listaTiposOp, ['PORTABILIDADE']),
+    bancos:      com(listaBancos, ['EVOL']),
+    promotoras:  com(listaPromotoras, ['LEV','BEVI','CRED FRANCO'])
+  };
+}
+// Recebe o lançamento pronto da aba Portabilidade e grava no CLIENTES (mesmo caminho do botão Salvar Lançamento)
+function portabEnviar(l) {
+  try {
+    if(!l || !l.NOME_CLIENTE) return {ok:false, msg:'faltou o nome do cliente'};
+    const mesRef = (l.MES_KEY && stateMonthToMesRef(l.MES_KEY)) || '';
+    const row = {
+      id:                'BS_' + Date.now(),
+      data_dig:          l.DATA_DIG || '',
+      data_pg:           l.DATA_PG || '',
+      data_comissao_rec: l.DATA_COMISSAO_REC || '',
+      nome_cliente:      String(l.NOME_CLIENTE).toUpperCase(),
+      status:            'ABERTO',
+      status_comissao:   'ABERTO',
+      modalidade:        l.MODALIDADE || '',
+      tipo_op:           l.TIPO_OP || 'PORTABILIDADE',
+      operacao:          l.TIPO_OP || 'PORTABILIDADE',
+      valor_cliente:     Number(l.VALOR_CLIENTE) || 0,
+      perc_comissao:     Number(l.PERC_COMISSAO) || 0,
+      comissao:          Number(l.COMISSAO) || 0,
+      banco:             l.BANCO || '',
+      banco_portado:     (l.BANCO_PORTADO || '').toUpperCase() || null,
+      promotora:         (l.PROMOTORA && l.PROMOTORA !== 'Nenhuma') ? l.PROMOTORA : '',
+      pact_fixo:         Number(l.PACT_FIXO) || 0,
+      mes_ref:           mesRef,
+      comissao_manual:   false,
+      cpf:               (l.CPF || '').trim() || null,
+      telefone:          (l.TELEFONE || '').trim() || null,
+      num_contrato:      (l.N_CONTRATO || '').trim() || null,
+      prazo:             parseInt(l.PRAZO) || null,
+      valor_parcela:     Number(l.PARCELA) || null,
+      obs:               (l.OBS || '').trim() || null
+    };
+    if(!row.modalidade || !row.banco || !mesRef) return {ok:false, msg:'faltou modalidade, banco ou mês'};
+    todosLancamentos.push(row);
+    dadosFiltrados = [...todosLancamentos];
+    try {
+      localStorage.setItem('bs_cache_lancamentos', JSON.stringify(todosLancamentos));
+      localStorage.setItem('bs_cache_ts', String(Date.now()));
+    } catch(e) { console.warn('localStorage:', e); }
+    row.sync_status = 'pendente';
+    _atualizarBadgeSync();
+    setTimeout(function() {
+      if(!sbClient) initSupabase();
+      try {
+        fetch(APPS_URL, { method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({action:'salvarLancamento', payload: row}) });
+      } catch(e) { console.warn('[Apps Script POST]', e); }
+      if(sbClient) {
+        supabaseSalvar(row).then(ok => {
+          if(ok === false) { bs_mostrarToast('⚠️ Salvo no aparelho, mas não sincronizou. Vou tentar de novo.', 'warn-toast', 5000); _atualizarBadgeSync(); return; }
+          const gi = todosLancamentos.findIndex(x => x.id === row.id);
+          if(gi > -1) { todosLancamentos[gi].sync_status = 'ok'; salvarCacheCompleto(); }
+          _atualizarBadgeSync();
+        }).catch(() => { _atualizarBadgeSync(); });
+      }
+      _fazerBackupDiario();
+    }, 200);
+    try { renderTabela(); renderResumo(); } catch(e) {}
+    return {ok:true, id:row.id};
+  } catch(e) { return {ok:false, msg:String(e && e.message || e)}; }
+}
+
 function salvarLancamento(proximoLancamento) {
   // ── 1. Lê e valida campos ──
   const nome  = (document.getElementById('f-nome')?.value || '').trim();
@@ -7435,6 +7526,7 @@ function salvarLancamento(proximoLancamento) {
     comissao:          comissao,
     banco:             banco,
     promotora:         document.getElementById('f-promotora')?.value || '',
+    banco_portado:     (document.getElementById('f-banco-portado')?.value || '').trim().toUpperCase() || null,
     pact_fixo:         pact,
     mes_ref:           document.getElementById('f-mes-ref')?.value || '',
     comissao_manual:   comissaoManual,  // 2.2
@@ -7583,6 +7675,7 @@ function abrirModal(idx) {
   document.getElementById('e-tipo-op').value=r.tipo_op||r.operacao||'NOVO';
   document.getElementById('e-banco').value=r.banco||r.banco_digitado||'';
   document.getElementById('e-promotora').value=r.promotora||'';
+  { const ebp=document.getElementById('e-banco-portado'); if(ebp) ebp.value=r.banco_portado||''; }
   const _brl = n => n ? (+n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) : '';
   document.getElementById('e-valor').value=_brl(r.valor_cliente);
   document.getElementById('e-perc').value=r.perc_comissao ? String(r.perc_comissao).replace('.',',') : '';
@@ -7649,6 +7742,7 @@ function salvarEdicao() {
     operacao:document.getElementById('e-tipo-op').value,
     banco:document.getElementById('e-banco').value,
     promotora:document.getElementById('e-promotora').value,
+    banco_portado:(document.getElementById('e-banco-portado')?.value||'').trim().toUpperCase() || null,
     pact_fixo:parseBRL(document.getElementById('e-pact-fixo').value),
     mes_ref:document.getElementById('e-mes-ref').value,
     comissao_manual:document.getElementById('e-comissao-manual-flag')?.value === '1',

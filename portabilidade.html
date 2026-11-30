@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portabilidade Bom Sucesso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Direção: faixa azul-escura da marca no topo, quadro Kanban claro, amarelo só nas ações principais e no nome da marca. */
+:root{
+  --navy:#383772; --yellow:#FBAD09; --sky:#A6C0E4; --gray:#7E7A68; --white:#ffffff;
+  --bg:#f3f4fa; --ink:#23224a; --muted:#6b6a86; --line:#dcdff0; --card:#ffffff;
+  --ok:#2f855a; --warn:#b7791f; --bad:#c0392b;
+  --c-and:#FBAD09; --c-saldo:#A6C0E4; --c-port:#6f6fb5; --c-pago:#2f855a;
+  --display:'Montserrat',Arial,sans-serif; --body:Arial,Helvetica,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+.top{background:var(--navy);color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:baseline;gap:12px}
+.brand b{font-family:var(--display);font-weight:800;color:var(--yellow);letter-spacing:.5px;font-size:20px}
+.brand em{font-style:normal;font-family:var(--display);font-weight:600;font-size:15px;color:var(--sky)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:700}
+.btn:hover{border-color:var(--navy)}
+.btn:focus-visible,.card:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
+.btn.primary{background:var(--yellow);border-color:var(--yellow);color:#2b2a52}
+.btn.dark{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
+.btn.small{padding:5px 8px;font-size:12px}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.top select{border-radius:8px;border:1px solid rgba(255,255,255,.45);background:var(--navy);color:#fff;padding:8px}
+main{padding:16px;max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.tile h3{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.tile .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile small{display:block;color:var(--muted);font-size:11px}
+.tile .big{font-family:var(--display);font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile>.big{white-space:normal;font-size:18px}
+.tile .note{font-size:12px;color:var(--muted)}
+.tile.meta input{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-weight:700;font-size:16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:4px 8px;cursor:pointer;font-size:12px;font-weight:700;color:var(--muted)}
+.seg button.on{background:var(--navy);color:#fff}
+.bar{height:12px;border-radius:6px;background:#e7e9f6;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.bar .p{background:var(--ok)}
+.bar .a{background:repeating-linear-gradient(45deg,var(--yellow),var(--yellow) 6px,#fdd27a 6px,#fdd27a 12px)}
+.ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+.hoje{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.hoje h2{font-size:14px;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 10px;cursor:pointer;font-size:12px;display:flex;gap:6px;align-items:center}
+.chip i{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--ok)}
+.chip.s-late i{background:var(--bad)} .chip.s-today i{background:var(--warn)} .chip.s-soon i{background:var(--warn)}
+.notice{background:#fff7e0;border:1px solid #f1d58a;border-radius:10px;padding:8px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.board{display:grid;grid-template-columns:repeat(4,minmax(270px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
+.col{background:#e9ebf7;border-radius:12px;display:flex;flex-direction:column;min-width:0}
+.col.over{outline:3px dashed var(--navy)}
+.col header{padding:10px 12px;border-top:6px solid var(--navy);border-radius:12px 12px 0 0;background:#fff;border:1px solid var(--line);border-top-width:6px}
+.col.k-andamento header{border-top-color:var(--c-and)}
+.col.k-saldopago header{border-top-color:var(--c-saldo)}
+.col.k-portpaga header{border-top-color:var(--c-port)}
+.col.k-pagos header{border-top-color:var(--c-pago)}
+.col header h2{font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.col header .cnt{background:var(--navy);color:#fff;border-radius:999px;padding:0 8px;font-size:12px;line-height:20px}
+.col header .sums{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.col header .sums b{font-variant-numeric:tabular-nums;font-size:13px;overflow-wrap:anywhere}
+.col header .sums small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase}
+.col header .hint{font-size:11px;color:var(--muted);margin-top:4px}
+.cards{display:flex;flex-direction:column;gap:8px;padding:8px;min-height:60px}
+.empty{color:var(--muted);font-size:12px;padding:8px;text-align:center}
+.card{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:10px;padding:9px 10px;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0}
+.card.s-late{border-left-color:var(--bad)} .card.s-today,.card.s-soon{border-left-color:var(--warn)} .card.s-ok{border-left-color:var(--ok)}
+.card.dragging{opacity:.5}
+.card .t{display:flex;justify-content:space-between;gap:6px;align-items:flex-start}
+.card .t b{font-size:13px;overflow-wrap:anywhere}
+.card .sub{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.card .vals{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.card .vals small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase}
+.card .vals b{font-variant-numeric:tabular-nums;font-size:13px;overflow-wrap:anywhere}
+.badge{font-size:11px;border-radius:6px;padding:2px 6px;background:#eef0fa;color:var(--navy);display:inline-block;overflow-wrap:anywhere}
+.badge.late{background:#fde8e6;color:var(--bad)} .badge.today,.badge.soon{background:#fff3d6;color:var(--warn)} .badge.okb{background:#e3f4ea;color:var(--ok)}
+.badge.ex{background:var(--yellow);color:#2b2a52;font-weight:700}
+.card .row{display:flex;flex-wrap:wrap;gap:4px}
+.card .move{display:flex;gap:6px;align-items:center;justify-content:space-between}
+.card select{font-size:12px;padding:3px;border:1px solid var(--line);border-radius:6px;background:#fff;max-width:175px}
+details.canc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+details.canc summary{cursor:pointer;font-weight:700}
+details.canc .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+footer{color:var(--muted);font-size:12px}
+.ov{position:fixed;inset:0;background:rgba(35,34,74,.55);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto;z-index:20}
+.modal{background:#fff;border-radius:14px;max-width:820px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.3);display:flex;flex-direction:column}
+.modal>header{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.modal>header h2{font-size:17px;color:var(--navy)}
+.modal .body{padding:14px 16px;display:flex;flex-direction:column;gap:14px}
+.modal>footer{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.sec h3{font-size:13px;color:var(--navy);margin-bottom:8px;border-bottom:2px solid var(--yellow);display:inline-block;padding-bottom:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.f input,.f select,.f textarea{border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff;width:100%;min-width:0}
+.f.need input,.f.need select{background:#fff7e0;border-color:var(--yellow)}
+.f .hint{font-size:11px;color:var(--muted)}
+.step{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.step h4{margin:0;font-size:13px;color:var(--navy)}
+.ck{display:flex;gap:8px;align-items:center}
+.ck input{width:18px;height:18px}
+.dl{font-size:12px}
+.pre{white-space:pre-wrap;background:#f6f7fc;border:1px solid var(--line);border-radius:8px;padding:8px;max-height:220px;overflow:auto;font-family:monospace;font-size:12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 14px;border-radius:10px;z-index:40;max-width:90%}
+@media (max-width:720px){.board{grid-template-columns:repeat(4,86vw)}.brand b{font-size:17px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>BOM SUCESSO</b><em>Portabilidade</em></div>
+  <div class="actions">
+    <select id="month" aria-label="Mês"></select>
+    <button class="btn primary" id="btn-new">+ Nova portabilidade</button>
+    <button class="btn" id="btn-imp">Importar do Digitador</button>
+    <button class="btn ghost" id="btn-cfg">Configurações</button>
+  </div>
+</header>
+<main>
+  <section id="exnote"></section>
+  <section class="sum" id="sum" aria-label="Resumo da meta"></section>
+  <section class="hoje" id="hoje" aria-label="Prazos de hoje"></section>
+  <section class="board" id="board" aria-label="Quadro de portabilidades"></section>
+  <details class="canc" id="canc"></details>
+  <footer id="foot"></footer>
+</main>
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+
+<script id="core">
+/* ====================== NÚCLEO (funções puras, testadas) ====================== */
+var COLS=[
+  {id:'andamento',nome:'ANDAMENTO PORT',dica:'A portabilidade, da digitação até o saldo voltar (etapas 1 a 4)'},
+  {id:'saldopago',nome:'SALDO PAGO',dica:'Banco quitou o saldo; aguardando margem (etapas 5 e 6)'},
+  {id:'portpaga',nome:'ANDAMENTO REFIN PORT',dica:'Só você move para cá, quando a portabilidade seguiu e quitou. Aqui acompanha o Refin (etapa 7)'},
+  {id:'pagos',nome:'PAGO (FINALIZADO OPERAÇÃO)',dica:'Valor liberado ao cliente'}
+];
+var ORDER=['andamento','saldopago','portpaga','pagos'];
+var MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+function norm(s){return String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();}
+function pad(n){return n<10?'0'+n:''+n;}
+function parseMoney(v){
+  if(typeof v==='number')return v;
+  var s=String(v==null?'':v).replace(/R\$/gi,'').replace(/\s/g,'');
+  if(!s)return 0;
+  if(s.indexOf(',')>=0){s=s.replace(/\./g,'').replace(',','.');}
+  var n=parseFloat(s);return isNaN(n)?0:n;
+}
+function isoFromUTC(d){return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate());}
+function parseDate(v){
+  if(v===null||v===undefined||v==='')return '';
+  if(Object.prototype.toString.call(v)==='[object Date]'){if(isNaN(v.getTime()))return '';return isoFromUTC(new Date(v.getTime()+12*3600e3));}
+  if(typeof v==='number'){if(v>20000&&v<80000)return isoFromUTC(new Date(Math.round((v-25569)*86400e3)+12*3600e3));return '';}
+  var s=String(v).trim(),m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if(m)return m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]);
+  m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m)return m[1]+'-'+m[2]+'-'+m[3];
+  return '';
+}
+function toUTC(s){var p=s.split('-').map(Number);return Date.UTC(p[0],p[1]-1,p[2]);}
+function addDays(s,n){return isoFromUTC(new Date(toUTC(s)+n*86400000+12*3600e3));}
+function diffDays(a,b){return Math.round((toUTC(a)-toUTC(b))/86400000);}
+function todayStr(d){d=d||new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+
+function parseDelimited(text){
+  text=String(text).replace(/\r/g,'');
+  var first=text.split('\n')[0]||'';
+  var delim=first.split('\t').length>2?'\t':(first.split(';').length>2?';':',');
+  var rows=[],row=[],cur='',q=false;
+  for(var i=0;i<text.length;i++){
+    var ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
+    else if(ch==='"')q=true;
+    else if(ch===delim){row.push(cur);cur='';}
+    else if(ch==='\n'){row.push(cur);rows.push(row);row=[];cur='';}
+    else cur+=ch;
+  }
+  row.push(cur);rows.push(row);
+  return rows.filter(function(r){return r.some(function(c){return String(c).trim()!=='';});});
+}
+
+var HEAD={
+  codigo:['codigo','cod','id'],origem:['operacao origem','origem'],nu:['nu da portabilidade','nu portabilidade'],
+  data:['data'],datafin:['data finalizacao','datafinalizacao','finalizacao'],
+  status:['status'],tipo:['tipo'],produto:['produto','tipoproduto','tipo produto'],sub:['sub status','substatus'],
+  cliente:['cliente','nomecliente','nome cliente'],cpf:['cpf','cpfcliente'],fone:['celularcliente','celular','telefone'],
+  liquido:['valor liquido','valorliquido','liquido'],parcela:['valor parcela','valorparcela','parcela'],
+  valorop:['valor operacao','valoroperacao'],tabela:['tabela'],
+  averbado:['valor averbado','averbado','valortotal','valor total'],banco:['banco','descbanco'],
+  prazo:['prazo'],dquit:['dataquitacao','data quitacao'],stanu:['statusanuencia','status anuencia'],
+  limanu:['prazolimiteanuencia','prazo limite anuencia'],benef:['beneficio bloqueado'],orgdig:['origem da digitacao']
+};
+function hasMask(s){return /\*/.test(String(s||''));}
+function rowsToObjects(matrix){
+  var hi=-1,i;
+  for(i=0;i<Math.min(matrix.length,12);i++){
+    if(matrix[i].some(function(c){var n=norm(c);return n==='codigo'||n==='id';})){hi=i;break;}
+  }
+  if(hi<0)return {objs:[],missing:['Código'],headerFound:false};
+  var header=matrix[hi].map(norm),idx={};
+  Object.keys(HEAD).forEach(function(k){
+    idx[k]=-1;
+    HEAD[k].some(function(name){var p=header.indexOf(name);if(p>=0){idx[k]=p;return true;}return false;});
+  });
+  var missing=[];
+  if(idx.status<0)missing.push('Status');
+  if(idx.tipo<0&&idx.produto<0)missing.push('Tipo ou Produto');
+  if(idx.cliente<0)missing.push('Cliente');
+  if(idx.valorop<0&&idx.averbado<0)missing.push('Valor Operação');
+  function g(r,k){return idx[k]>=0?r[idx[k]]:'';}
+  function S(r,k){var v=g(r,k);return (v===null||v===undefined)?'':String(v).trim();}
+  var objs=[];
+  for(i=hi+1;i<matrix.length;i++){
+    var r=matrix[i];var cod=S(r,'codigo');
+    if(!/^\d+$/.test(cod))continue;
+    objs.push({
+      codigo:cod,origem:S(r,'origem'),nu:S(r,'nu'),data:parseDate(g(r,'data')),datafin:parseDate(g(r,'datafin')),
+      status:S(r,'status'),tipo:S(r,'tipo'),produto:S(r,'produto'),sub:S(r,'sub'),cliente:S(r,'cliente'),cpf:S(r,'cpf'),
+      fone:S(r,'fone').replace(/\D/g,''),liquido:parseMoney(g(r,'liquido')),parcela:parseMoney(g(r,'parcela')),
+      valorop:parseMoney(g(r,'valorop')),tabela:S(r,'tabela'),averbado:parseMoney(g(r,'averbado')),banco:S(r,'banco'),
+      prazo:S(r,'prazo'),dquit:parseDate(g(r,'dquit')),stanu:S(r,'stanu'),limanu:parseDate(g(r,'limanu')),
+      benef:S(r,'benef'),orgdig:S(r,'orgdig')
+    });
+  }
+  return {objs:objs,missing:missing,headerFound:true};
+}
+function isPaid(st){return /finalizad|paga/.test(norm(st));}
+function isCanc(st){return /cancelad/.test(norm(st));}
+
+/* Junta as linhas "Portabilidade" e "Refin Portabilidade" de uma mesma operação.
+   Excel do Digitador: as duas linhas têm o mesmo "NU da Portabilidade".
+   Tabela da tela: o Refin aponta para a linha Portabilidade em "Operação Origem".
+   O valor do contrato é o Valor Averbado (ValorTotal no Excel) do Refin ativo; havendo mais de um Refin, vale só o não cancelado. */
+function benefFrom(v){var n=norm(v);return n==='sim'?'nao':(n==='nao'?'sim':'');}
+function fmtFone(d){d=String(d||'').replace(/\D/g,'');if(d.length===11)return '('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7);if(d.length===10)return '('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6);return d;}
+function buildItems(objs){
+  var groups={},ignorados=0,gids=[];
+  objs.forEach(function(o){
+    var t=norm(o.tipo)+' '+norm(o.produto);
+    if(t.indexOf('portabilidade')<0){ignorados++;return;}
+    var isRefin=t.indexOf('refin')>=0;
+    var gid=o.nu?('nu:'+o.nu):('c:'+String(isRefin?(o.origem||o.codigo):o.codigo));
+    if(!groups[gid]){groups[gid]={gid:gid,nu:o.nu||'',ports:[],refins:[]};gids.push(gid);}
+    (isRefin?groups[gid].refins:groups[gid].ports).push(o);
+  });
+  var byCode=function(a,b){return Number(b.codigo)-Number(a.codigo);};
+  var items=[];
+  gids.forEach(function(gid){
+    var g=groups[gid];g.ports.sort(byCode);g.refins.sort(byCode);
+    var port=g.ports[0]||null;
+    var active=null;g.refins.some(function(r){if(!isCanc(r.status)){active=r;return true;}return false;});
+    var last=active||g.refins[0]||null;
+    var col;
+    if(active){col=isPaid(active.status)?'pagos':'andamento';}
+    else if(g.refins.length){col=(port&&!isCanc(port.status))?'andamento':'canceladas';}
+    else{col=isPaid(port.status)?'pagos':(isCanc(port.status)?'canceladas':'andamento');}
+    var vr=last||port,base=last||port,all=g.ports.concat(g.refins);
+    var dates=[];all.forEach(function(r){if(r.data)dates.push(r.data);});dates.sort();
+    var fin=(last&&last.datafin)||(port&&port.datafin)||'';
+    var key=port?port.codigo:((g.refins.map(function(r){return r.origem;}).filter(Boolean)[0])||(g.nu?('nu'+g.nu):g.refins[0].codigo));
+    var dq='';all.forEach(function(r){if(r.dquit&&!dq)dq=r.dquit;});
+    var bf=benefFrom((active||last||{}).benef)||benefFrom((port||{}).benef);
+    var nome=base.cliente,cpf=base.cpf||(port&&port.cpf)||'';
+    items.push({
+      key:key,nu:g.nu,codes:all.map(function(r){return r.codigo;}),col:col,nome:nome,cpf:hasMask(cpf)?'':cpf,
+      fone:(base.fone||(port&&port.fone)||''),prazo:(vr.prazo||''),
+      bancoOrigem:(port&&port.banco)||(last&&last.banco)||'',
+      tabela:(last&&last.tabela)||(port&&port.tabela)||'',
+      valor:vr.averbado||vr.valorop||0,liquido:vr.liquido||0,parcela:vr.parcela||0,
+      dataDig:dates[0]||'',dataPag:col==='pagos'?fin:'',dQuit:dq,
+      stDig:base.status,sub:(active&&active.sub)||(port&&port.sub)||(last&&last.sub)||'',
+      stAnu:(last&&last.stanu)||'',limAnu:(last&&last.limanu)||'',benef:bf,orgDig:(last&&last.orgdig)||(port&&port.orgdig)||'',
+      codPort:port?port.codigo:'',codRefin:last?last.codigo:'',nRefins:g.refins.length
+    });
+  });
+  return {items:items,ignorados:ignorados};
+}
+
+function autoChk(col,it){
+  var o={};
+  if(col==='portpaga'||col==='pagos'){o.quitado=true;o.margem=true;}
+  if(col==='pagos'){o.formal2=true;o.desbloq3=true;o.anuencia2=true;o.liberado=true;}
+  if(it&&it.dQuit)o.quitado=true;
+  if(it&&norm(it.stAnu)==='sim')o.anuencia=true;
+  return o;
+}
+function newCardFromItem(it,cfg,now){
+  var pct=cfg.pctPorTabela&&cfg.pctPorTabela[norm(it.tabela)];
+  return {
+    id:'d'+it.key,key:it.key,nu:it.nu||'',codes:it.codes||[],origem:'digitador',nome:it.nome,cpf:it.cpf,telefone:fmtFone(it.fone),
+    bancoOrigem:it.bancoOrigem,tabela:it.tabela,valor:it.valor,valorLiquido:it.liquido,parcela:it.parcela,prazo:it.prazo||'',
+    nContrato:it.codRefin||it.codPort||'',obs:'',codPort:it.codPort,codRefin:it.codRefin,stDig:it.stDig,subStatus:it.sub,
+    stAnuencia:it.stAnu||'',orgDig:it.orgDig||'',dLimAnuencia:it.limAnu||'',
+    dataDig:it.dataDig,dataPag:it.dataPag,perc:(typeof pct==='number')?pct:null,comManual:null,pacote:'',
+    modalidade:cfg.defModalidade,tipoOp:'PORTABILIDADE',banco:cfg.defBanco,promotora:'',col:it.col,colManual:false,movedAt:now,
+    chk:autoChk(it.col,it),dFormal:'',dPrevisao:'',dRetorno:'',dQuit:it.dQuit||'',benef:it.benef||'',enviado:null
+  };
+}
+function mergeImport(cards,items,cfg,today,now,incluirPagos){
+  var byCode={},byNu={};
+  Object.keys(cards).forEach(function(id){
+    var c=cards[id];
+    [c.key,c.codPort,c.codRefin].concat(c.codes||[]).forEach(function(k){if(k)byCode[String(k)]=c;});
+    if(c.nu)byNu[c.nu]=c;
+  });
+  var res={novos:[],atualizados:[],pagosIgnorados:0,canceladasIgnoradas:0,nomesParciais:0};
+  items.forEach(function(it){
+    var c=(it.nu&&byNu[it.nu])||byCode[it.key]||null;
+    if(!c)for(var i=0;i<it.codes.length&&!c;i++)c=byCode[it.codes[i]]||null;
+    if(c){
+      var nc=JSON.parse(JSON.stringify(c));
+      var before=JSON.stringify([c.stDig,c.subStatus,c.col,c.valor,c.dataPag]);
+      nc.stDig=it.stDig;nc.subStatus=it.sub;nc.valor=it.valor;nc.valorLiquido=it.liquido;
+      nc.parcela=it.parcela||c.parcela;nc.bancoOrigem=it.bancoOrigem||c.bancoOrigem;nc.tabela=c.tabela||it.tabela;
+      nc.codPort=it.codPort||c.codPort;nc.codRefin=it.codRefin||c.codRefin;nc.dataDig=c.dataDig||it.dataDig;
+      nc.nu=it.nu||c.nu||'';nc.codes=Array.from(new Set((c.codes||[]).concat(it.codes)));
+      if(hasMask(c.nome)&&it.nome&&!hasMask(it.nome))nc.nome=it.nome;
+      if(!c.cpf&&it.cpf)nc.cpf=it.cpf;
+      if(!c.telefone&&it.fone)nc.telefone=fmtFone(it.fone);
+      if(!c.prazo&&it.prazo)nc.prazo=it.prazo;
+      nc.stAnuencia=it.stAnu||c.stAnuencia||'';nc.orgDig=it.orgDig||c.orgDig||'';nc.dLimAnuencia=it.limAnu||c.dLimAnuencia||'';
+      if(it.benef&&!c.benefManual)nc.benef=it.benef;
+      if(it.dQuit&&!c.dQuit)nc.dQuit=it.dQuit;
+      if(!c.enviado){
+        if(it.col==='pagos'||it.col==='canceladas'){
+          nc.col=it.col;nc.colManual=false;
+          if(it.col==='pagos')nc.dataPag=it.dataPag||c.dataPag||today;
+        }else if(!c.colManual){nc.col=it.col;}
+      }
+      nc.chk=Object.assign({},c.chk||{},autoChk(nc.col,it));
+      if(JSON.stringify([nc.stDig,nc.subStatus,nc.col,nc.valor,nc.dataPag])!==before)nc.movedAt=now;
+      if(JSON.stringify(nc)!==JSON.stringify(c))res.atualizados.push(nc);
+    }else{
+      if(it.col==='canceladas'){res.canceladasIgnoradas++;return;}
+      if(it.col==='pagos'&&!incluirPagos){res.pagosIgnorados++;return;}
+      var n=newCardFromItem(it,cfg,now);
+      if(n.col==='pagos'&&!n.dataPag)n.dataPag=today;
+      if(hasMask(n.nome))res.nomesParciais++;
+      res.novos.push(n);
+    }
+  });
+  return res;
+}
+function calcCom(c){
+  if(c.comManual!==null&&c.comManual!==undefined&&c.comManual!=='')return Math.round(Number(c.comManual)*100)/100;
+  if(!c.perc)return 0;
+  return Math.round((Number(c.valor)||0)*Number(c.perc))/100;
+}
+function monthOf(c){return (c.dataPag||'').slice(0,7);}
+function isOpen(c){return c.col==='andamento'||c.col==='saldopago'||c.col==='portpaga';}
+
+/* Prazos do processo (dias corridos): anuência = formalização + 3; saldo volta na data prevista;
+   quitação até 16h do dia em que o saldo voltou; margem = quitação + 5. */
+function deadlines(c,today,hour){
+  var out=[],ch=c.chk||{};
+  if(!isOpen(c))return out;
+  function add(k,label,date){out.push({k:k,label:label,date:date,days:diffDays(date,today)});}
+  if((c.dLimAnuencia||c.dFormal)&&!ch.anuencia)add('anuencia','Anuência no INSS',c.dLimAnuencia||addDays(c.dFormal,3));
+  if(c.dPrevisao&&!c.dRetorno&&!ch.quitado)add('retorno','Saldo deve retornar',c.dPrevisao);
+  if(c.dRetorno&&!ch.quitado)add('quitacao','Quitar saldo até 16h',c.dRetorno);
+  var dq=c.dQuit||(ch.quitado?c.dRetorno:'');
+  if(ch.quitado&&dq&&!ch.margem&&c.col!=='portpaga')add('margem','Margem deve liberar',addDays(dq,5));
+  out.sort(function(a,b){return a.date<b.date?-1:(a.date>b.date?1:0);});
+  out.forEach(function(d){
+    if(d.days<0||(d.days===0&&d.k==='quitacao'&&hour>=16))d.sev='late';
+    else if(d.days===0)d.sev='today';
+    else if(d.days===1)d.sev='soon';
+    else d.sev='ok';
+  });
+  return out;
+}
+function blocked(c){var ch=c.chk||{};return isOpen(c)&&c.dRetorno&&!ch.quitado&&c.benef==='nao';}
+function summary(cards,month,cfg){
+  var s={pagoC:0,pagoK:0,andC:0,andK:0,nPago:0,nAnd:0};
+  Object.keys(cards).forEach(function(id){
+    var c=cards[id],v=Number(c.valor)||0,k=calcCom(c);
+    if(c.col==='pagos'&&monthOf(c)===month){s.pagoC+=v;s.pagoK+=k;s.nPago++;}
+    else if(isOpen(c)){s.andC+=v;s.andK+=k;s.nAnd++;}
+  });
+  var base=cfg.metaBase==='contrato'?'contrato':'comissao';
+  var meta=Number((cfg.metas||{})[month])||0;
+  var pago=base==='contrato'?s.pagoC:s.pagoK,and=base==='contrato'?s.andC:s.andK;
+  var r=(Number(cfg.realista)||0)/100;
+  s.base=base;s.meta=meta;s.pagoBase=pago;s.andBase=and;
+  s.falta=Math.max(0,meta-pago);
+  s.faltaSe=meta-pago-and;
+  s.faltaReal=meta-pago-and*r;
+  return s;
+}
+function mesRefLabel(iso){if(!iso)return '';var p=iso.split('-');return MESES[+p[1]-1]+'/'+p[0];}
+</script>
+
+<script id="ui">
+/* ====================== TELA ====================== */
+var LS_KEY='bs_portabilidade_v1';
+var DEFAULT_CFG={metas:{},metaBase:'comissao',realista:80,diasParado:5,defModalidade:'INSS',defBanco:'EVOL',
+  lists:{modalidades:['INSS','CLT','FGTS','SERVIDOR PÚBLICO'],
+    tipos:['NOVO','PORTABILIDADE','REFINANCIAMENTO','REFIN DA PORTABILIDADE','CARTÃO COM SAQUE','CARTÃO - EMISSÃO','SAQUE COMPLEMENTAR - RCC','SAQUE COMPLEMENTAR - RMC'],
+    bancos:['EVOL'],promotoras:['LEV','BEVI','CRED FRANCO']},
+  pctPorTabela:{}};
+var S={cards:{},cfg:clone(DEFAULT_CFG),month:todayStr().slice(0,7),showSent:false,mode:'local'};
+var DB=null,Q=Promise.resolve(),dragId=null,pend=0;
+/* Quando esta página roda dentro do sistema (FinanceControl), ela usa o mesmo Supabase e a mesma lista de bancos dele */
+var PAR=null;try{if(window.parent&&window.parent!==window&&typeof window.parent.portabListas==='function')PAR=window.parent;}catch(e){PAR=null;}
+
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function mergeCfg(saved){
+  var c=clone(DEFAULT_CFG);saved=saved||{};
+  Object.keys(saved).forEach(function(k){
+    if(k==='lists'){Object.keys(saved.lists||{}).forEach(function(l){if(Array.isArray(saved.lists[l])&&saved.lists[l].length)c.lists[l]=saved.lists[l];});}
+    else c[k]=saved[k];
+  });
+  return c;
+}
+var money=(function(){var f=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});return function(n){return f.format(Number(n)||0);};})();
+function fmtD(s){if(!s)return '';var p=s.split('-');return p[2]+'/'+p[1];}
+function fmtDfull(s){if(!s)return '';var p=s.split('-');return p[2]+'/'+p[1]+'/'+p[0];}
+function h(tag,attrs){
+  var e=document.createElement(tag),kids=Array.prototype.slice.call(arguments,2);
+  if(attrs)Object.keys(attrs).forEach(function(k){
+    var v=attrs[k];if(v===null||v===undefined||v===false)return;
+    if(k==='class')e.className=v;
+    else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),v);
+    else if(k==='checked')e.checked=!!v;
+    else e.setAttribute(k,v===true?'':v);
+  });
+  (function add(list){list.forEach(function(x){
+    if(Array.isArray(x))return add(x);
+    if(x===null||x===undefined||x===false)return;
+    e.append(x.nodeType?x:document.createTextNode(String(x)));
+  });})(kids);
+  return e;
+}
+function toast(msg){
+  var r=document.getElementById('toast-root');r.textContent='';
+  var t=h('div',{class:'toast',role:'status'},msg);r.append(t);
+  setTimeout(function(){if(t.parentNode)t.remove();},4200);
+}
+
+/* ---------- armazenamento: conta (db) quando existir, senão este navegador ---------- */
+function localSave(){try{localStorage.setItem(LS_KEY,JSON.stringify({cards:S.cards,cfg:S.cfg}));}catch(e){}}
+function localLoad(){try{var r=localStorage.getItem(LS_KEY);if(r){var o=JSON.parse(r);S.cards=o.cards||{};S.cfg=mergeCfg(o.cfg);}}catch(e){}}
+function enqueue(fn){pend++;Q=Q.then(fn).catch(function(e){toast('Não consegui salvar ('+((e&&(e.code||e.message))||'erro')+'). A cópia deste navegador foi mantida.');}).then(function(){pend--;});}
+function saveCard(c){
+  c=clone(c);S.cards[c.id]=c;localSave();
+  if(DB)enqueue(function(){return DB.doc('cards/'+c.id).set(c);});
+}
+function removeCard(id){
+  delete S.cards[id];localSave();
+  if(DB)enqueue(function(){return DB.doc('cards/'+id).delete();});
+}
+function saveCfg(){
+  localSave();
+  if(DB){var c=clone(S.cfg);enqueue(function(){return DB.doc('config/main').set(c);});}
+}
+function setFoot(){
+  document.getElementById('foot').textContent=S.mode==='sb'
+    ?'Os dados ficam salvos no seu sistema e aparecem em qualquer aparelho.'
+    :(S.mode==='db'
+    ?'Os dados ficam salvos na sua conta e aparecem em qualquer aparelho em que você abrir esta página.'
+    :'Os dados estão sendo salvos só neste navegador.');
+}
+function applyParentLists(){
+  if(!PAR)return;
+  try{var L=PAR.portabListas();if(!L)return;
+    ['modalidades','tipos','bancos','promotoras'].forEach(function(k){if(Array.isArray(L[k])&&L[k].length)S.cfg.lists[k]=L[k];});
+  }catch(e){}
+}
+function sbWrap(sb){
+  function idOf(path){return path==='config/main'?'__config__':path.split('/')[1];}
+  return {doc:function(path){return {
+    set:async function(v){var r=await sb.from('portabilidades').upsert({id:idOf(path),dados:v,updated_at:new Date().toISOString()},{onConflict:'id'});if(r.error)throw r.error;},
+    delete:async function(){var r=await sb.from('portabilidades').delete().eq('id',idOf(path));if(r.error)throw r.error;}
+  };}};
+}
+var sbAviso=false;
+async function loadSb(){
+  if(pend>0||!PAR||!PAR.sbClient)return;
+  var r;try{r=await PAR.sbClient.from('portabilidades').select('*');}catch(e){r={error:e};}
+  if(r.error){
+    if(!sbAviso){sbAviso=true;toast('A tabela "portabilidades" ainda não existe no Supabase. Rode o arquivo migration_portabilidade.sql. Enquanto isso, o que você fizer fica só neste navegador.');}
+    DB=null;S.mode='local';setFoot();return;
+  }
+  var m={},cfg=null;
+  (r.data||[]).forEach(function(row){if(row.id==='__config__')cfg=row.dados;else if(row.dados)m[row.id]=row.dados;});
+  if(!Object.keys(m).length&&Object.keys(S.cards).length&&!cfg){ /* primeira vez: sobe o que já existia neste navegador */
+    Object.keys(S.cards).forEach(function(id){if(!S.cards[id].exemplo)DB.doc('cards/'+id).set(S.cards[id]).catch(function(){});});
+    m=S.cards;
+  }
+  S.cards=m;if(cfg)S.cfg=mergeCfg(cfg);applyParentLists();localSave();fillMonths();renderAll();
+}
+async function initSb(){
+  try{if(!PAR.sbClient&&typeof PAR.initSupabase==='function')PAR.initSupabase();}catch(e){}
+  if(!PAR.sbClient){toast('Sem conexão com o banco agora. Mostrando a cópia deste navegador.');return;}
+  DB=sbWrap(PAR.sbClient);S.mode='sb';setFoot();
+  await loadSb();
+  window.addEventListener('focus',loadSb);
+  setInterval(loadSb,90000);
+}
+async function initDb(){
+  if(PAR){return initSb();}
+  if(!(window.claude&&window.claude.use))return;
+  var db=null;
+  try{db=await Promise.race([window.claude.use('db'),new Promise(function(r){setTimeout(function(){r(null);},10000);})]);}catch(e){db=null;}
+  if(!db)return;
+  DB=db;S.mode='db';setFoot();
+  var got=false,timer=setTimeout(function(){if(!got)toast('Ainda não alcancei os dados salvos. Mostrando a cópia deste navegador.');},10000);
+  DB.collection('cards').onSnapshot(function(snap){
+    got=true;clearTimeout(timer);var m={};
+    snap.docs.forEach(function(d){var v=d.data();if(v)m[d.id]=v;});
+    S.cards=m;localSave();renderAll();
+  },function(){clearTimeout(timer);toast('A leitura dos dados salvos parou. Recarregue a página.');});
+  DB.doc('config/main').onSnapshot(function(s){
+    if(s.exists){S.cfg=mergeCfg(s.data());localSave();}
+    fillMonths();renderAll();
+  },function(){});
+}
+
+/* ---------- tela principal ---------- */
+function fillMonths(){
+  var sel=document.getElementById('month'),now=new Date(),opts=[],i;
+  for(i=-11;i<=1;i++){var d=new Date(now.getFullYear(),now.getMonth()+i,1);opts.push(d.getFullYear()+'-'+pad(d.getMonth()+1));}
+  sel.textContent='';
+  opts.forEach(function(m){var p=m.split('-');var o=h('option',{value:m},MESES[+p[1]-1]+'/'+p[0]);sel.append(o);});
+  sel.value=S.month;
+}
+function cardsIn(col){
+  var list=Object.keys(S.cards).map(function(id){return S.cards[id];}).filter(function(c){return c.col===col;});
+  return list;
+}
+function nextDl(c){var d=deadlines(c,todayStr(),new Date().getHours());return d[0]||null;}
+function worstSev(c){
+  if(blocked(c))return 'late';
+  var d=nextDl(c);return d?d.sev:'none';
+}
+function stuckDays(c){
+  if(!isOpen(c)||!c.movedAt)return 0;
+  var d=c.movedAt.slice(0,10);return Math.max(0,diffDays(todayStr(),d));
+}
+function sumOf(list){var v=0,k=0;list.forEach(function(c){v+=Number(c.valor)||0;k+=calcCom(c);});return {v:v,k:k};}
+
+function renderAll(){renderEx();renderSum();renderHoje();renderBoard();renderCanc();setFoot();}
+
+function renderEx(){
+  var r=document.getElementById('exnote');r.textContent='';
+  var n=Object.keys(S.cards).filter(function(id){return S.cards[id].exemplo;});
+  if(!n.length)return;
+  r.append(h('div',{class:'notice'},
+    h('span',null,'Os cards marcados como EXEMPLO são só para você conhecer a tela. Apague quando for começar.'),
+    h('button',{class:'btn small danger',onclick:function(){n.forEach(removeCard);renderAll();toast('Exemplos apagados.');}},'Apagar exemplos')));
+}
+
+function renderSum(){
+  var r=document.getElementById('sum');r.textContent='';
+  var s=summary(S.cards,S.month,S.cfg),isC=s.base==='comissao';
+  var pairTile=function(title,c,k,note){return h('div',{class:'tile'},h('h3',null,title),
+    h('div',{class:'pair'},h('div',null,h('small',null,'Contratos'),h('div',{class:'big'},money(c))),h('div',null,h('small',null,'Comissão'),h('div',{class:'big'},money(k)))),
+    note?h('div',{class:'note'},note):null);};
+  var metaIn=h('input',{type:'number',min:'0',step:'100',value:s.meta||'',placeholder:'0,00','aria-label':'Meta do mês',
+    onchange:function(e){S.cfg.metas[S.month]=Number(e.target.value)||0;saveCfg();renderSum();}});
+  var seg=h('div',{class:'seg'},
+    h('button',{class:isC?'on':'',onclick:function(){S.cfg.metaBase='comissao';saveCfg();renderSum();}},'em comissão'),
+    h('button',{class:isC?'':'on',onclick:function(){S.cfg.metaBase='contrato';saveCfg();renderSum();}},'em contratos'));
+  r.append(h('div',{class:'tile meta'},h('h3',null,'Meta · '+mesRefLabel(S.month)),metaIn,seg));
+  r.append(pairTile('Em andamento',s.andC,s.andK,s.nAnd+(s.nAnd===1?' proposta aberta':' propostas abertas')));
+  r.append(pairTile('Pagos no mês',s.pagoC,s.pagoK,s.nPago+(s.nPago===1?' paga':' pagas')));
+  var pct=s.meta>0?Math.min(100,s.pagoBase/s.meta*100):0,pctA=s.meta>0?Math.min(100-pct,s.andBase/s.meta*100):0;
+  r.append(h('div',{class:'tile'},h('h3',null,'Falta para meta'),
+    h('div',{class:'big'},s.meta?(s.falta<=0?'Meta batida':money(s.falta)):'Defina a meta'),
+    h('div',{class:'bar',role:'img','aria-label':'Progresso da meta'},h('i',{class:'p',style:'width:'+pct+'%'}),h('i',{class:'a',style:'width:'+pctA+'%'})),
+    h('div',{class:'note'},s.meta?('Cheia = já pago. Listrada = em andamento. Se o andamento todo concluir: '+(s.faltaSe<=0?'meta batida':'faltam '+money(s.faltaSe))):'Cheia = já pago. Listrada = em andamento.')));
+}
+
+function renderHoje(){
+  var r=document.getElementById('hoje');r.textContent='';
+  var items=[];
+  Object.keys(S.cards).forEach(function(id){
+    var c=S.cards[id];
+    if(blocked(c))items.push({c:c,sev:'late',txt:'Saldo voltou e o benefício está bloqueado'});
+    deadlines(c,todayStr(),new Date().getHours()).forEach(function(d){
+      if(d.sev!=='ok')items.push({c:c,sev:d.sev,txt:d.label+' '+dlWhen(d)});
+    });
+  });
+  var rank={late:0,today:1,soon:2};items.sort(function(a,b){return rank[a.sev]-rank[b.sev];});
+  r.append(h('h2',null,'Hoje: o que precisa de ação'));
+  if(!items.length){r.append(h('div',{class:'note',style:'color:var(--muted)'},'Nenhum prazo vencendo hoje ou amanhã.'));return;}
+  r.append(h('div',{class:'chips'},items.map(function(x){
+    return h('button',{class:'chip s-'+x.sev,onclick:function(){openCard(x.c.id);}},h('i'),h('b',null,x.c.nome||'Sem nome'),x.txt);
+  })));
+}
+function dlWhen(d){
+  if(d.days<0)return 'venceu há '+(-d.days)+(d.days===-1?' dia':' dias');
+  if(d.days===0)return 'hoje';
+  if(d.days===1)return 'amanhã ('+fmtD(d.date)+')';
+  return 'em '+fmtD(d.date);
+}
+
+/* O card mostra só o essencial: nome, contrato, comissão e UM aviso (o mais importante). O resto fica ao abrir. */
+function mainAlert(c){
+  var d=nextDl(c),st=stuckDays(c);
+  if(c.enviado)return {cls:'okb',txt:'Enviado ao CLIENTES'};
+  if(blocked(c))return {cls:'late',txt:'Benefício bloqueado e o saldo já voltou'};
+  if(d&&d.sev!=='ok')return {cls:d.sev,txt:d.label+' · '+dlWhen(d)};
+  if(st>S.cfg.diasParado)return {cls:'late',txt:st+' dias sem andamento'};
+  if(isOpen(c)&&c.benef==='nao')return {cls:'soon',txt:'Benefício bloqueado'};
+  if(hasMask(c.nome))return {cls:'soon',txt:'Nome incompleto'};
+  if(d)return {cls:'',txt:'Próximo: '+d.label+' · '+dlWhen(d)};
+  return null;
+}
+function cardEl(c){
+  var sev=worstSev(c),al=mainAlert(c);
+  var el=h('div',{class:'card s-'+sev,tabindex:'0',draggable:'true',role:'button','aria-label':'Abrir '+(c.nome||'portabilidade'),
+    onclick:function(){openCard(c.id);},
+    onkeydown:function(e){if(e.key==='Enter')openCard(c.id);},
+    ondragstart:function(e){dragId=c.id;el.classList.add('dragging');try{e.dataTransfer.setData('text/plain',c.id);}catch(x){}},
+    ondragend:function(){el.classList.remove('dragging');dragId=null;}});
+  var comTxt=calcCom(c)>0?money(calcCom(c)):'defina o %';
+  el.append(h('div',{class:'t'},h('b',null,c.nome||'Sem nome'),c.exemplo?h('span',{class:'badge ex'},'EXEMPLO'):null));
+  el.append(h('div',{class:'vals'},h('div',null,h('small',null,'Contrato'),h('b',null,money(c.valor))),h('div',null,h('small',null,'Comissão'),h('b',null,comTxt))));
+  if(al)el.append(h('div',{class:'row'},h('span',{class:'badge '+al.cls},al.txt)));
+  if(c.col==='pagos'&&!c.enviado)el.append(h('button',{class:'btn small primary',onclick:function(e){e.stopPropagation();openSend(c.id);}},'Enviar para Clientes'));
+  return el;
+}
+function moveTo(id,col){
+  var c=clone(S.cards[id]);if(!c||c.col===col)return;
+  c.col=col;c.colManual=true;c.movedAt=new Date().toISOString();
+  if(col==='pagos'&&!c.dataPag)c.dataPag=todayStr();
+  saveCard(c);renderAll();
+}
+function renderBoard(){
+  var b=document.getElementById('board');b.textContent='';
+  COLS.forEach(function(k){
+    var all=cardsIn(k.id),list=all,sums;
+    if(k.id==='pagos'){
+      var mo=all.filter(function(c){return monthOf(c)===S.month;});
+      sums=sumOf(mo);
+      list=all.filter(function(c){return c.enviado?(S.showSent&&monthOf(c)===S.month):true;});
+    }else sums=sumOf(all);
+    list.sort(function(a,b){
+      if(k.id==='pagos')return (b.dataPag||'')<(a.dataPag||'')?-1:1;
+      var da=nextDl(a),db2=nextDl(b);
+      if(da&&db2)return da.date<db2.date?-1:1;
+      if(da)return -1;if(db2)return 1;
+      return (a.dataDig||'')<(b.dataDig||'')?-1:1;
+    });
+    var head=h('header',null,
+      h('h2',null,h('span',null,k.nome),h('span',{class:'cnt'},list.length)),
+      h('div',{class:'sums'},h('div',null,h('small',null,'Contratos'),h('b',null,money(sums.v))),h('div',null,h('small',null,'Comissão'),h('b',null,money(sums.k)))),
+      k.id==='pagos'?h('div',{class:'hint'},'Soma do mês de '+mesRefLabel(S.month)):null);
+    head.title=k.dica;
+    if(k.id==='pagos'){
+      head.append(h('label',{class:'hint',style:'display:flex;gap:6px;align-items:center;margin-top:4px'},
+        h('input',{type:'checkbox',checked:S.showSent,onchange:function(e){S.showSent=e.target.checked;renderBoard();}}),'Mostrar já enviados ao CLIENTES'));
+    }
+    var box=h('div',{class:'cards'},list.length?list.map(cardEl):h('div',{class:'empty'},'Nenhum card aqui.'));
+    var col=h('div',{class:'col k-'+k.id,
+      ondragover:function(e){e.preventDefault();col.classList.add('over');},
+      ondragleave:function(){col.classList.remove('over');},
+      ondrop:function(e){e.preventDefault();col.classList.remove('over');if(dragId)moveTo(dragId,k.id);}},head,box);
+    b.append(col);
+  });
+}
+function renderCanc(){
+  var d=document.getElementById('canc');d.textContent='';
+  var list=cardsIn('canceladas');
+  d.append(h('summary',null,'Canceladas ('+list.length+'): não entram nas somas'));
+  d.append(h('div',{class:'cards'},list.length?list.map(cardEl):h('div',{class:'empty'},'Nenhuma cancelada.')));
+}
+
+/* ---------- janelas ---------- */
+function closeModal(){document.getElementById('modal-root').textContent='';document.removeEventListener('keydown',escKey);}
+function escKey(e){if(e.key==='Escape')closeModal();}
+function openModal(title,body,buttons){
+  closeModal();
+  var m=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':title},
+    h('header',null,h('h2',null,title),h('button',{class:'btn small',onclick:closeModal,'aria-label':'Fechar'},'Fechar')),
+    h('div',{class:'body'},body),h('footer',null,buttons));
+  var ov=h('div',{class:'ov',onmousedown:function(e){if(e.target===ov)closeModal();}},m);
+  document.getElementById('modal-root').append(ov);
+  document.addEventListener('keydown',escKey);
+  return m;
+}
+function fld(label,input,hint,need){return h('div',{class:'f'+(need?' need':'')},h('label',null,label),input,hint?h('div',{class:'hint'},hint):null);}
+function txt(d,k,type,opts){
+  opts=opts||{};
+  var v=d[k];
+  var i=h('input',{type:type||'text',value:(v===null||v===undefined)?'':v,placeholder:opts.ph||'',step:type==='number'?'0.01':null,
+    oninput:function(e){
+      var val=e.target.value;
+      if(type==='number')d[k]=val===''?(opts.nullable?null:0):Number(val);else d[k]=val;
+      if(opts.after)opts.after();
+    }});
+  i.value=(v===null||v===undefined)?'':v;
+  return i;
+}
+function sel(d,k,list,empty){
+  var s=h('select',{onchange:function(e){d[k]=e.target.value;}});
+  if(empty!==undefined)s.append(h('option',{value:''},empty));
+  var arr=list.slice();if(d[k]&&arr.indexOf(d[k])<0)arr.push(d[k]);
+  arr.forEach(function(x){s.append(h('option',{value:x},x));});
+  s.value=d[k]||'';return s;
+}
+var STEPS=[
+  {t:'1. Digitação',items:[['refinGerado','Refin gerado automaticamente'],['desbloq1','Desbloqueio do benefício pedido no INSS']]},
+  {t:'2. Cliente formalizou',dates:[['dFormal','Data da formalização'],['dPrevisao','Previsão de retorno do saldo']]},
+  {t:'3. Anuência no INSS (até 3 dias)',items:[['anuencia','Anuência da portabilidade feita'],['desbloq2','Novo desbloqueio pedido']]},
+  {t:'4. Saldo retornou (cerca de 7 dias)',dates:[['dRetorno','Data em que o saldo retornou']]},
+  {t:'5. Quitação (até 16h do dia)',items:[['quitado','Banco quitou o saldo']],benef:true},
+  {t:'6. Margem (até 5 dias)',items:[['margem','Margem liberada']],dates:[['dQuit','Data da quitação']]},
+  {t:'7. Refin',items:[['formal2','Nova formalização com aceite'],['desbloq3','Desbloqueio'],['anuencia2','Anuência'],['liberado','Valor liberado ao cliente']]}
+];
+function colFromChk(c){
+  var ch=c.chk||{};
+  if(ch.liberado)return 'pagos';
+  if(ch.formal2||ch.desbloq3||ch.anuencia2)return 'portpaga';
+  if(ch.quitado||ch.margem)return 'saldopago';
+  return null;
+}
+function blank(){
+  var now=new Date().toISOString();
+  return {id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),key:'',origem:'manual',nome:'',cpf:'',telefone:'',bancoOrigem:'',tabela:'',
+    valor:0,valorLiquido:0,parcela:0,prazo:'',nContrato:'',obs:'',codPort:'',codRefin:'',stDig:'',subStatus:'',dataDig:todayStr(),dataPag:'',
+    perc:null,comManual:null,pacote:'',modalidade:S.cfg.defModalidade,tipoOp:'PORTABILIDADE',banco:S.cfg.defBanco,promotora:'',
+    col:'andamento',colManual:true,movedAt:now,chk:{},dFormal:'',dPrevisao:'',dRetorno:'',dQuit:'',benef:'',enviado:null};
+}
+function openNew(){editCard(blank(),true);}
+function openCard(id){if(S.cards[id])editCard(clone(S.cards[id]),false);}
+
+function editCard(d,isNew){
+  d.chk=d.chk||{};
+  var padrao=false,comHint=h('div',{class:'hint'});
+  function refreshCom(){comHint.textContent='Calculada: '+money(calcCom(d))+(d.comManual!==null&&d.comManual!==''&&d.comManual!==undefined?' (valor manual)':'');}
+  refreshCom();
+  var secCli=h('div',{class:'sec'},h('h3',null,'Cliente'),h('div',{class:'grid'},
+    fld('Nome completo',txt(d,'nome','text'),hasMask(d.nome)?'O Excel do Digitador esconde parte do nome. Complete aqui, ou cole a tabela da tela do Digitador na importação que o nome completo entra sozinho.':null,true),fld('CPF',txt(d,'cpf','text',{ph:'000.000.000-00'})),fld('Telefone',txt(d,'telefone','text',{ph:'(00) 00000-0000'})),
+    fld('Tabela / taxa',txt(d,'tabela','text',{ph:'Ex: PORT + REFIN - 1,85'}),'Texto livre: pode editar ou escrever o nome do banco')));
+  var secVal=h('div',{class:'sec'},h('h3',null,'Valores'),h('div',{class:'grid'},
+    fld('Valor do contrato (R$)',txt(d,'valor','number',{after:refreshCom}),d.origem==='digitador'?'Vem do Valor Averbado do Refin':'Valor total da operação'),
+    fld('% de comissão',txt(d,'perc','number',{nullable:true,after:refreshCom})),
+    fld('Comissão (R$)',txt(d,'comManual','number',{nullable:true,ph:'Automática',after:refreshCom}),null),
+    fld('Pacote fixo (R$)',txt(d,'pacote','number',{nullable:true})),
+    fld('Valor da parcela (R$)',txt(d,'parcela','number')),fld('Prazo (meses)',txt(d,'prazo','text')),fld('Nº do contrato',txt(d,'nContrato','text'))));
+  secVal.append(comHint);
+  if(d.tabela){
+    secVal.append(h('label',{class:'ck dl',style:'margin-top:6px'},h('input',{type:'checkbox',onchange:function(e){padrao=e.target.checked;}}),
+      'Usar este % como padrão para a tabela "'+d.tabela+'" nas próximas importações'));
+  }
+  var secLan=h('div',{class:'sec'},h('h3',null,'Lançamento no CLIENTES'),h('div',{class:'grid'},
+    fld('Modalidade / produto',sel(d,'modalidade',S.cfg.lists.modalidades,'Selecione...')),
+    fld('Tipo de operação',sel(d,'tipoOp',S.cfg.lists.tipos)),
+    fld('Banco / financeira',sel(d,'banco',S.cfg.lists.bancos,'Selecione...'),'Onde fica a parcela'),
+    fld('Banco portado',txt(d,'bancoOrigem','text',{ph:'Ex: PAN'}),'De onde a portabilidade saiu. Vai junto para o CLIENTES'),
+    fld('Promotora',sel(d,'promotora',S.cfg.lists.promotoras,'Nenhuma')),
+    fld('Data de digitação',txt(d,'dataDig','date')),fld('Data pagamento ao cliente',txt(d,'dataPag','date'))));
+  var secAnd=h('div',{class:'sec'},h('h3',null,'Andamento'),h('div',{class:'grid'},
+    fld('Coluna do quadro',(function(){var s=h('select',{onchange:function(e){d.col=e.target.value;d.colManual=true;}},
+      COLS.map(function(k){return h('option',{value:k.id},k.nome);}).concat([h('option',{value:'canceladas'},'Cancelada')]));s.value=d.col;return s;})()),
+    d.stDig?fld('Status no Digitador',h('input',{value:d.stDig+(d.subStatus?' · '+d.subStatus:''),readonly:true})):null,
+    d.stAnuencia?fld('Anuência no Digitador',h('input',{value:d.stAnuencia,readonly:true})):null,
+    d.dLimAnuencia?fld('Limite da anuência (Digitador)',h('input',{value:fmtDfull(d.dLimAnuencia),readonly:true})):null,
+    d.orgDig?fld('Origem da digitação',h('input',{value:d.orgDig,readonly:true})):null));
+  var steps=h('div',{style:'display:flex;flex-direction:column;gap:8px;margin-top:8px'},STEPS.map(function(st){
+    var box=h('div',{class:'step'},h('h4',null,st.t));
+    (st.items||[]).forEach(function(it){
+      box.append(h('label',{class:'ck'},h('input',{type:'checkbox',checked:!!d.chk[it[0]],onchange:function(e){
+        d.chk[it[0]]=e.target.checked;
+        if(it[0]==='quitado'&&e.target.checked&&!d.dQuit)d.dQuit=d.dRetorno||todayStr();
+        if(it[0]==='liberado'&&e.target.checked&&!d.dataPag)d.dataPag=todayStr();
+      }}),it[1]));
+    });
+    if(st.benef)box.append(fld('Benefício está desbloqueado?',(function(){var s=h('select',{onchange:function(e){d.benef=e.target.value;}},
+      h('option',{value:''},'Não confirmei'),h('option',{value:'sim'},'Sim, desbloqueado'),h('option',{value:'nao'},'Não, está bloqueado'));s.value=d.benef||'';s.addEventListener('change',function(){d.benefManual=true;});return s;})(),d.origem==='digitador'?'Vem do Digitador na importação. Se você mudar aqui, vale o que você marcou.':null));
+    if(st.dates)box.append(h('div',{class:'grid'},st.dates.map(function(dt){return fld(dt[1],txt(d,dt[0],'date'));})));
+    return box;
+  }));
+  secAnd.append(steps);
+  var dlBox=h('div',{class:'dl'});
+  function showDl(){dlBox.textContent='';deadlines(d,todayStr(),new Date().getHours()).forEach(function(x){dlBox.append(h('div',null,'Prazo: '+x.label+' · '+fmtDfull(x.date)));});}
+  showDl();secAnd.append(h('div',{style:'margin-top:6px'},dlBox,h('button',{class:'btn small',onclick:showDl},'Atualizar prazos')));
+  var secObs=h('div',{class:'sec'},h('h3',null,'Observação'),
+    (function(){var t=h('textarea',{rows:'2',placeholder:'Anotação rápida',oninput:function(e){d.obs=e.target.value;}});t.value=d.obs||'';return t;})());
+  var delArmed=false;
+  var btns=[];
+  if(!isNew)btns.push(h('button',{class:'btn danger',onclick:function(e){
+    if(!delArmed){delArmed=true;e.target.textContent='Clique de novo para excluir';return;}
+    removeCard(d.id);closeModal();renderAll();toast('Card excluído.');}},'Excluir'));
+  btns.push(h('button',{class:'btn',onclick:closeModal},'Cancelar'));
+  btns.push(h('button',{class:'btn primary',onclick:function(){
+    if(!String(d.nome||'').trim()){toast('Preencha o nome do cliente.');return;}
+    var ahead=colFromChk(d);
+    if(ahead&&ORDER.indexOf(ahead)>ORDER.indexOf(d.col)&&d.col!=='canceladas'){d.col=ahead;d.colManual=true;}
+    if(d.col==='pagos'&&!d.dataPag)d.dataPag=todayStr();
+    var old=S.cards[d.id];
+    if(!old||old.col!==d.col||JSON.stringify(old.chk)!==JSON.stringify(d.chk))d.movedAt=new Date().toISOString();
+    if(padrao&&d.tabela&&d.perc){S.cfg.pctPorTabela[norm(d.tabela)]=Number(d.perc);saveCfg();}
+    d.perc=(d.perc===''||d.perc===0)?null:d.perc;
+    saveCard(d);closeModal();renderAll();toast('Salvo.');
+  }},'Salvar'));
+  openModal(isNew?'Nova portabilidade':(d.nome||'Portabilidade'),[secCli,secVal,secLan,secAnd,secObs],btns);
+}
+
+/* ---------- envio manual para o CLIENTES ---------- */
+function lancOf(d){
+  var com=calcCom(d);
+  return {DATA_DIG:d.dataDig||'',DATA_PG:d.dataPag||'',DATA_COMISSAO_REC:'',NOME_CLIENTE:d.nome,STATUS:'ABERTO',MODALIDADE:d.modalidade,
+    TIPO_OP:d.tipoOp,VALOR_CLIENTE:Number(d.valor)||0,PERC_COMISSAO:d.perc||0,COMISSAO:com,OPERACAO:d.nContrato||d.codRefin||'',
+    BANCO:d.banco,BANCO_PORTADO:d.bancoOrigem||'',PROMOTORA:d.promotora||'Nenhuma',PACT_FIXO:Number(d.pacote)||0,MES_REF:mesRefLabel((d.dataPag||'').slice(0,7)),
+    CPF:d.cpf||'',TELEFONE:d.telefone||'',N_CONTRATO:d.nContrato||'',PRAZO:d.prazo||'',PARCELA:Number(d.parcela)||0,OBS:d.obs||''};
+}
+function openSend(id){
+  var d=clone(S.cards[id]);if(!d)return;
+  if(!d.dataPag)d.dataPag=todayStr();
+  var mes=h('input',{type:'month',value:(d.dataPag||'').slice(0,7),oninput:function(e){mesV=e.target.value;}});var mesV=(d.dataPag||'').slice(0,7);
+  function need(v){return v===''||v===null||v===undefined||v===0;}
+  var body=[h('div',{class:'notice'},h('span',null,'Confira os dados abaixo. Tudo já veio do card; só falta completar o que estiver em amarelo.')),
+    h('div',{class:'grid'},
+      fld('Data de digitação',txt(d,'dataDig','date'),null,need(d.dataDig)),
+      fld('Data pagamento ao cliente',txt(d,'dataPag','date')),
+      fld('Nome completo',txt(d,'nome','text'),null,need(d.nome)),
+      fld('Modalidade / produto',sel(d,'modalidade',S.cfg.lists.modalidades,'Selecione...'),null,need(d.modalidade)),
+      fld('Tipo de operação',sel(d,'tipoOp',S.cfg.lists.tipos),null,need(d.tipoOp)),
+      fld('Banco / financeira',sel(d,'banco',S.cfg.lists.bancos,'Selecione...'),null,need(d.banco)),
+      fld('Banco portado',txt(d,'bancoOrigem','text')),
+      fld('Promotora',sel(d,'promotora',S.cfg.lists.promotoras,'Nenhuma'),null,need(d.promotora)),
+      fld('Valor do contrato (R$)',txt(d,'valor','number'),null,need(d.valor)),
+      fld('% de comissão',txt(d,'perc','number',{nullable:true}),null,need(d.perc)),
+      fld('Comissão (R$)',txt(d,'comManual','number',{nullable:true,ph:'Automática: '+money(calcCom(d))})),
+      fld('Pacote fixo (R$)',txt(d,'pacote','number',{nullable:true})),
+      fld('Mês de referência',mes),
+      fld('CPF',txt(d,'cpf','text')),fld('Telefone',txt(d,'telefone','text')),fld('Nº do contrato',txt(d,'nContrato','text')),
+      fld('Prazo (meses)',txt(d,'prazo','text')),fld('Valor da parcela (R$)',txt(d,'parcela','number')),fld('Observação',txt(d,'obs','text')))];
+  openModal('Enviar para Clientes: '+(d.nome||''),body,[
+    h('button',{class:'btn',onclick:closeModal},'Cancelar'),
+    h('button',{class:'btn primary',onclick:function(){
+      var miss=[];
+      if(!d.dataDig)miss.push('data de digitação');if(!String(d.nome||'').trim())miss.push('nome');else if(hasMask(d.nome))miss.push('nome completo (o Excel esconde parte do nome)');if(!d.modalidade)miss.push('modalidade');
+      if(!d.tipoOp)miss.push('tipo de operação');if(!d.banco)miss.push('banco');if(!(Number(d.valor)>0))miss.push('valor do contrato');
+      if(!(calcCom(d)>0))miss.push('% ou comissão');if(!mesV)miss.push('mês de referência');
+      if(miss.length){toast('Falta preencher: '+miss.join(', ')+'.');return;}
+      var l=lancOf(d);l.MES_REF=mesRefLabel(mesV);l.MES_KEY=mesV;
+      if(PAR){
+        var res;try{res=PAR.portabEnviar(l);}catch(e){res={ok:false,msg:String(e&&e.message||e)};}
+        if(!res||!res.ok){toast('Não consegui lançar no CLIENTES: '+((res&&res.msg)||'erro')+'. Nada foi alterado.');return;}
+        l.ID_CLIENTES=res.id;
+      }
+      d.enviado={em:todayStr(),mes:mesV,lanc:l};d.perc=d.perc||null;
+      saveCard(d);renderAll();if(PAR)showSentOk(d);else showSent(d);
+    }},'Confirmar envio')]);
+}
+function csvOf(list){
+  var cols=['DATA_DIG','DATA_PG','DATA_COMISSAO_REC','NOME_CLIENTE','STATUS','MODALIDADE','TIPO_OP','VALOR_CLIENTE','PERC_COMISSAO','COMISSAO','OPERACAO','BANCO','BANCO_PORTADO','PROMOTORA','PACT_FIXO','MES_REF','CPF','TELEFONE','N_CONTRATO','PRAZO','PARCELA','OBS'];
+  var q=function(v){var s=typeof v==='number'?String(v).replace('.',','):String(v==null?'':v);return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+  return '﻿'+cols.join(';')+'\n'+list.map(function(l){return cols.map(function(k){return q(l[k]);}).join(';');}).join('\n');
+}
+function showSentOk(d){
+  openModal('Lançado no CLIENTES: '+d.nome,[
+    h('div',{class:'notice'},h('span',null,'Pronto! O lançamento já está na aba Clientes, com Banco portado e todos os dados. O card saiu da lista de pagos.'))],[
+    h('button',{class:'btn',onclick:closeModal},'Fechar'),
+    h('button',{class:'btn primary',onclick:function(){closeModal();try{var b=PAR.document.querySelector('.bs-sub-btn[onclick*="clientes"]');PAR.bsTab('clientes',b);}catch(e){}}},'Ver em Clientes')]);
+}
+function showSent(d){
+  var json=JSON.stringify(d.enviado.lanc,null,2);
+  var pre=h('div',{class:'pre'},json);
+  openModal('Enviado: '+d.nome,[
+    h('div',{class:'notice'},h('span',null,'O lançamento foi registrado aqui como enviado e o card saiu da lista de pagos. Para colocar no sistema de comissões, copie os dados ou baixe a planilha.')),pre],[
+    h('button',{class:'btn',onclick:function(){
+      var done=function(){toast('Copiado.');};
+      try{navigator.clipboard.writeText(json).then(done,function(){selectText(pre);toast('Selecione e copie o texto.');});}catch(e){selectText(pre);toast('Selecione e copie o texto.');}
+    }},'Copiar dados'),
+    h('button',{class:'btn',onclick:function(){downloadCsv();}},'Baixar planilha dos enviados'),
+    h('button',{class:'btn primary',onclick:closeModal},'Fechar')]);
+}
+function selectText(el){try{var r=document.createRange();r.selectNodeContents(el);var s=window.getSelection();s.removeAllRanges();s.addRange(r);}catch(e){}}
+async function downloadCsv(){
+  var list=Object.keys(S.cards).map(function(id){return S.cards[id];}).filter(function(c){return c.enviado;}).map(function(c){return c.enviado.lanc;});
+  if(!list.length){toast('Ainda não há lançamentos enviados.');return;}
+  try{
+    var dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
+    if(!dl){toast('Download indisponível aqui. Use Copiar dados.');return;}
+    await dl.save({filename:'lancamentos-portabilidade.csv',data:csvOf(list)});toast('Planilha salva.');
+  }catch(e){if(!e||e.code!=='declined')toast('Não consegui baixar. Use Copiar dados.');}
+}
+
+/* ---------- importação do Digitador ---------- */
+function loadXLSX(){
+  return new Promise(function(res,rej){
+    if(window.XLSX)return res(window.XLSX);
+    var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.onload=function(){res(window.XLSX);};s.onerror=function(){rej(new Error('xlsx'));};document.head.appendChild(s);
+  });
+}
+function openImport(){
+  var matrix=null,plan=null,incluir=false;
+  var ta=h('textarea',{rows:'6',placeholder:'Cole aqui a tabela copiada da tela "Acompanhamento" do Digitador (inclua a linha de títulos).'});
+  var out=h('div',{class:'f'});
+  var file=h('input',{type:'file',accept:'.xlsx,.xls,.csv',onchange:async function(e){
+    var f=e.target.files[0];if(!f)return;
+    out.textContent='Lendo o arquivo...';
+    try{
+      if(/\.csv$/i.test(f.name)){matrix=parseDelimited(await f.text());}
+      else{
+        var X=await loadXLSX();var wb=X.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+        matrix=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+      }
+      analyze();
+    }catch(err){out.textContent='Não consegui ler esse arquivo. Tente colar a tabela do Digitador no campo ao lado.';}
+  }});
+  function analyze(){
+    out.textContent='';plan=null;
+    if(!matrix)matrix=parseDelimited(ta.value);
+    var r=rowsToObjects(matrix);
+    if(!r.headerFound){out.append(h('div',{class:'bad'},'Não encontrei a linha de títulos (coluna "Código"). Copie também os títulos da tabela.'));matrix=null;return;}
+    if(r.missing.length){out.append(h('div',{class:'bad'},'Faltam colunas: '+r.missing.join(', ')+'.'));matrix=null;return;}
+    var b=buildItems(r.objs);
+    plan=mergeImport(S.cards,b.items,S.cfg,todayStr(),new Date().toISOString(),incluir);
+    out.append(h('div',{class:'notice'},h('span',null,
+      'Li '+r.objs.length+' linhas. Portabilidades: '+b.items.length+'. '+
+      'Novas: '+plan.novos.length+' · Atualizadas: '+plan.atualizados.length+' · '+
+      'Ignoradas (FGTS e outros produtos): '+b.ignorados+' linhas · Já pagas não importadas: '+plan.pagosIgnorados+' · Canceladas novas ignoradas: '+plan.canceladasIgnoradas+'.')));
+    if(plan.nomesParciais)out.append(h('div',{class:'dl',style:'color:var(--warn)'},plan.nomesParciais+' card(s) novo(s) vão entrar com o nome incompleto, porque o Excel do Digitador esconde parte do nome. Para completar, cole depois a tabela da tela do Digitador: o nome e o CPF completos entram sozinhos, sem duplicar.'));
+    matrix=null;
+  }
+  var chk=h('label',{class:'ck dl'},h('input',{type:'checkbox',onchange:function(e){incluir=e.target.checked;}}),
+    'Importar também operações que já estão pagas (podem já estar no CLIENTES)');
+  openModal('Importar do Digitador',[
+    h('div',{class:'f'},h('label',null,'Opção 1: colar a tabela'),ta),
+    h('div',{class:'f'},h('label',null,'Opção 2: enviar o Excel (ou CSV) baixado do Digitador'),file),
+    chk,out,
+    h('div',{class:'dl',style:'color:var(--muted)'},'Só entram Portabilidade e Refin Portabilidade. A mesma operação nunca entra duas vezes: o código do Digitador é a chave.')],[
+    h('button',{class:'btn',onclick:closeModal},'Cancelar'),
+    h('button',{class:'btn dark',onclick:function(){if(!ta.value.trim()&&!matrix){toast('Cole a tabela ou escolha o arquivo.');return;}if(ta.value.trim())matrix=parseDelimited(ta.value);analyze();}},'Ler dados'),
+    h('button',{class:'btn primary',onclick:function(){
+      if(!plan){toast('Clique em Ler dados primeiro.');return;}
+      plan.novos.concat(plan.atualizados).forEach(saveCard);
+      var n=plan.novos.length,a=plan.atualizados.length;closeModal();renderAll();toast('Importação concluída: '+n+' novas, '+a+' atualizadas.');
+    }},'Confirmar importação')]);
+}
+
+/* ---------- configurações ---------- */
+function openCfg(){
+  var d=clone(S.cfg),areas={};
+  var lbl={modalidades:'Modalidade / produto',tipos:'Tipo de operação',bancos:'Banco / financeira',promotoras:'Promotora'};
+  var grid=h('div',{class:'grid'},Object.keys(lbl).map(function(k){
+    var t=h('textarea',{rows:'6'});t.value=d.lists[k].join('\n');areas[k]=t;return fld(lbl[k]+' (um por linha)',t);}));
+  var real=h('input',{type:'number',min:'0',max:'100',value:d.realista});
+  var par=h('input',{type:'number',min:'1',max:'60',value:d.diasParado});
+  var defM=sel(d,'defModalidade',d.lists.modalidades),defB=sel(d,'defBanco',d.lists.bancos);
+  var pct=Object.keys(d.pctPorTabela||{});
+  var pctBox=h('div',{class:'dl'},pct.length?pct.map(function(k){return h('div',null,k+': '+d.pctPorTabela[k]+'%  ',h('button',{class:'btn small',onclick:function(e){delete d.pctPorTabela[k];e.target.parentNode.remove();}},'Remover'));}):'Nenhum % padrão salvo ainda. Marque a opção ao editar um card.');
+  openModal('Configurações',[
+    PAR?h('div',{class:'sec'},h('h3',null,'Listas'),h('div',{class:'hint'},'As listas de modalidade, tipo, banco e promotora são as mesmas do seu sistema. Para mudar, use "clique para editar lista" na aba Lançar.')):h('div',{class:'sec'},h('h3',null,'Listas (as mesmas do lançamento no CLIENTES)'),grid),
+    h('div',{class:'sec'},h('h3',null,'Padrões e alertas'),h('div',{class:'grid'},
+      fld('Modalidade padrão',defM),fld('Banco padrão',defB),
+      fld('Meta realista: % do andamento que conta',real,'Usado no cálculo "se só X% concluir"'),
+      fld('Avisar quando ficar sem andamento (dias)',par))),
+    h('div',{class:'sec'},h('h3',null,'% de comissão padrão por tabela'),pctBox)],[
+    h('button',{class:'btn',onclick:closeModal},'Cancelar'),
+    h('button',{class:'btn primary',onclick:function(){
+      Object.keys(areas).forEach(function(k){var v=areas[k].value.split('\n').map(function(x){return x.trim();}).filter(Boolean);if(v.length)d.lists[k]=v;});
+      d.realista=Number(real.value)||0;d.diasParado=Number(par.value)||5;
+      S.cfg=mergeCfg(d);saveCfg();closeModal();renderAll();toast('Configurações salvas.');
+    }},'Salvar')]);
+}
+
+/* ---------- início ---------- */
+document.getElementById('btn-new').onclick=openNew;
+document.getElementById('btn-imp').onclick=openImport;
+document.getElementById('btn-cfg').onclick=openCfg;
+document.getElementById('month').onchange=function(e){S.month=e.target.value;renderAll();};
+localLoad();applyParentLists();fillMonths();renderAll();
+initDb();
+</script>
+</body>
+</html>
