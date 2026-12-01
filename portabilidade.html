@@ -237,7 +237,7 @@ function rowsToObjects(matrix){
   }
   return {objs:objs,missing:missing,headerFound:true};
 }
-function isPaid(st){return /finalizad|paga/.test(norm(st));}
+function isPaid(st){var n=norm(st);if(/nao\s+paga|nao\s+finalizad/.test(n))return false;return /finalizad|\bpaga\b/.test(n);}
 function isCanc(st){return /cancelad/.test(norm(st));}
 
 /* Junta as linhas "Portabilidade" e "Refin Portabilidade" de uma mesma operação.
@@ -359,7 +359,9 @@ function calcCom(c){
   if(!c.perc)return 0;
   return Math.round((Number(c.valor)||0)*Number(c.perc))/100;
 }
-function monthOf(c){return (c.dataPag||'').slice(0,7);}
+/* Mês em que a COMISSÃO cai para a Carol. Se não foi escolhido, vale o mês do pagamento ao cliente. */
+function monthOf(c){return c.mesCom||(c.dataPag||'').slice(0,7);}
+function semMesCom(c){return c.col==='pagos'&&!c.mesCom;}
 function isOpen(c){return c.col==='andamento'||c.col==='saldopago'||c.col==='portpaga';}
 
 /* Prazos do processo (dias corridos): anuência = formalização + 3; saldo volta na data prevista;
@@ -413,6 +415,9 @@ var DEFAULT_CFG={metas:{},metaBase:'comissao',realista:80,diasParado:5,defModali
   pctPorTabela:{}};
 var S={cards:{},cfg:clone(DEFAULT_CFG),month:todayStr().slice(0,7),showSent:false,mode:'local'};
 var DB=null,Q=Promise.resolve(),dragId=null,pend=0;
+/* unsynced = cards salvos aqui que o banco ainda não confirmou; delPend = exclusões não confirmadas;
+   BASE = como cada card estava no banco quando carreguei (para mesclar com mudanças da rotina automática) */
+var unsynced={},delPend={},BASE={};
 /* Quando esta página roda dentro do sistema (FinanceControl), ela usa o mesmo Supabase e a mesma lista de bancos dele */
 var PAR=null;try{if(window.parent&&window.parent!==window&&typeof window.parent.portabListas==='function'&&typeof window.parent.portabSb==='function')PAR=window.parent;}catch(e){PAR=null;}
 
@@ -454,13 +459,31 @@ function toast(msg){
 function localSave(){try{localStorage.setItem(LS_KEY,JSON.stringify({cards:S.cards,cfg:S.cfg}));}catch(e){}}
 function localLoad(){try{var r=localStorage.getItem(LS_KEY);if(r){var o=JSON.parse(r);S.cards=o.cards||{};S.cfg=mergeCfg(o.cfg);}}catch(e){}}
 function enqueue(fn){pend++;Q=Q.then(fn).catch(function(e){toast('Não consegui salvar ('+((e&&(e.code||e.message))||'erro')+'). A cópia deste navegador foi mantida.');}).then(function(){pend--;});}
+/* Grava um card no banco. Se a rotina automática mexeu no mesmo card depois que eu carreguei,
+   mantém o que ela mudou e aplica só os campos que EU mudei (nada é apagado sem querer). */
+function pushCard(c){
+  var ref=DB.doc('cards/'+c.id);
+  if(!ref.get)return ref.set(c).then(function(){delete unsynced[c.id];});
+  return ref.get().then(function(srv){
+    var b=BASE[c.id],out=c,merged=false;
+    if(srv&&srv.dados&&b&&srv.updated_at!==b.ver){
+      out=Object.assign({},srv.dados);
+      Object.keys(c).forEach(function(k){if(JSON.stringify(c[k])!==JSON.stringify(b.dados[k]))out[k]=c[k];});
+      merged=true;
+    }
+    return ref.set(out).then(function(ts){
+      BASE[c.id]={ver:ts,dados:clone(out)};delete unsynced[c.id];
+      if(merged){S.cards[c.id]=out;localSave();renderAll();}
+    });
+  });
+}
 function saveCard(c){
   c=clone(c);S.cards[c.id]=c;localSave();
-  if(DB)enqueue(function(){return DB.doc('cards/'+c.id).set(c);});
+  if(DB){unsynced[c.id]=true;enqueue(function(){return pushCard(c);});}
 }
 function removeCard(id){
-  delete S.cards[id];localSave();
-  if(DB)enqueue(function(){return DB.doc('cards/'+id).delete();});
+  delete S.cards[id];delete unsynced[id];localSave();
+  if(DB){delPend[id]=true;enqueue(function(){return DB.doc('cards/'+id).delete().then(function(){delete delPend[id];delete BASE[id];});});}
 }
 function saveCfg(){
   localSave();
@@ -482,7 +505,8 @@ function applyParentLists(){
 function sbWrap(sb){
   function idOf(path){return path==='config/main'?'__config__':path.split('/')[1];}
   return {doc:function(path){return {
-    set:async function(v){var r=await sb.from('portabilidades').upsert({id:idOf(path),dados:v,updated_at:new Date().toISOString()},{onConflict:'id'});if(r.error)throw r.error;},
+    get:async function(){var r=await sb.from('portabilidades').select('dados,updated_at').eq('id',idOf(path)).maybeSingle();if(r.error)throw r.error;return r.data||null;},
+    set:async function(v){var ts=new Date().toISOString();var r=await sb.from('portabilidades').upsert({id:idOf(path),dados:v,updated_at:ts},{onConflict:'id'});if(r.error)throw r.error;return ts;},
     delete:async function(){var r=await sb.from('portabilidades').delete().eq('id',idOf(path));if(r.error)throw r.error;}
   };}};
 }
@@ -494,14 +518,22 @@ async function loadSb(){
     if(!sbAviso){sbAviso=true;toast('A tabela "portabilidades" ainda não existe no Supabase. Rode o arquivo migration_portabilidade.sql. Enquanto isso, o que você fizer fica só neste navegador.');}
     DB=null;S.mode='local';setFoot();return;
   }
-  var m={},cfg=null;
-  (r.data||[]).forEach(function(row){if(row.id==='__config__')cfg=row.dados;else if(row.dados)m[row.id]=row.dados;});
+  if(pend>0)return; /* um salvamento começou enquanto eu lia: não sobrescrever o que acabou de ser lançado */
+  var m={},cfg=null,nb={};
+  /* ids que começam com "__" são registros do sistema (config, relatório do Telegram), não são cards */
+  (r.data||[]).forEach(function(row){if(row.id==='__config__')cfg=row.dados;else if(row.id.indexOf('__')===0)return;else if(row.dados){m[row.id]=row.dados;nb[row.id]={ver:row.updated_at,dados:clone(row.dados)};}});
   if(!Object.keys(m).length&&Object.keys(S.cards).length&&!cfg){ /* primeira vez: sobe o que já existia neste navegador */
     Object.keys(S.cards).forEach(function(id){if(!S.cards[id].exemplo)DB.doc('cards/'+id).set(S.cards[id]).catch(function(){});});
     DB.doc('config/main').set(clone(S.cfg)).catch(function(){});
     m=S.cards;cfg=S.cfg;
   }
+  /* o que ainda não foi confirmado no banco continua valendo aqui e é enviado de novo */
+  Object.keys(delPend).forEach(function(id){delete m[id];});
+  var retry=[];
+  Object.keys(unsynced).forEach(function(id){if(S.cards[id]){m[id]=S.cards[id];retry.push(id);}else delete unsynced[id];});
+  BASE=nb;
   S.cards=m;if(cfg)S.cfg=mergeCfg(cfg);applyParentLists();localSave();fillMonths();renderAll();
+  retry.forEach(function(id){var c=S.cards[id];enqueue(function(){return pushCard(c);});});
 }
 async function initSb(){
   var sb=null;try{sb=PAR.portabSb();}catch(e){}
@@ -577,7 +609,7 @@ function renderSum(){
     h('button',{class:isC?'':'on',onclick:function(){S.cfg.metaBase='contrato';saveCfg();renderSum();}},'em contratos'));
   r.append(h('div',{class:'tile meta'},h('h3',null,'Meta · '+mesRefLabel(S.month)),metaIn,seg));
   r.append(pairTile('Em andamento',s.andC,s.andK,s.nAnd+(s.nAnd===1?' proposta aberta':' propostas abertas')));
-  r.append(pairTile('Pagos no mês',s.pagoC,s.pagoK,s.nPago+(s.nPago===1?' paga':' pagas')));
+  r.append(pairTile('Pagos no mês',s.pagoC,s.pagoK,s.nPago+(s.nPago===1?' paga':' pagas')+' · comissão de '+mesRefLabel(S.month)));
   var pct=s.meta>0?Math.min(100,s.pagoBase/s.meta*100):0,pctA=s.meta>0?Math.min(100-pct,s.andBase/s.meta*100):0;
   r.append(h('div',{class:'tile'},h('h3',null,'Falta para meta'),
     h('div',{class:'big'},s.meta?(s.falta<=0?'Meta batida':money(s.falta)):'Defina a meta'),
@@ -617,6 +649,7 @@ function mainAlert(c){
   if(d&&d.sev!=='ok')return {cls:d.sev,txt:d.label+' · '+dlWhen(d)};
   if(st>S.cfg.diasParado)return {cls:'late',txt:st+' dias sem andamento'};
   if(isOpen(c)&&c.benef==='nao')return {cls:'soon',txt:'Benefício bloqueado'};
+  if(c.col==='pagos'&&!(calcCom(c)>0))return {cls:'soon',txt:'Pago sem comissão: preencha % ou R$'};
   if(hasMask(c.nome))return {cls:'soon',txt:'Nome incompleto'};
   if(d)return {cls:'',txt:'Próximo: '+d.label+' · '+dlWhen(d)};
   return null;
@@ -632,6 +665,9 @@ function cardEl(c){
   el.append(h('div',{class:'t'},h('b',null,c.nome||'Sem nome'),c.exemplo?h('span',{class:'badge ex'},'EXEMPLO'):null));
   el.append(h('div',{class:'vals'},h('div',null,h('small',null,'Contrato'),h('b',null,money(c.valor))),h('div',null,h('small',null,'Comissão'),h('b',null,comTxt))));
   if(al)el.append(h('div',{class:'row'},h('span',{class:'badge '+al.cls},al.txt)));
+  if(c.col==='pagos'){var mm=monthOf(c),dm=(c.dataPag||'').slice(0,7);
+    if(mm&&dm&&mm!==dm)el.append(h('div',{class:'row'},h('span',{class:'badge okb'},'Cliente '+mesRefLabel(dm)+' · comissão '+mesRefLabel(mm))));
+    else if(!c.mesCom&&!c.enviado)el.append(h('div',{class:'row'},h('span',{class:'badge soon'},'Mês da comissão: '+mesRefLabel(mm)+' (confirme)')));}
   if(c.col==='pagos'&&!c.enviado)el.append(h('button',{class:'btn small primary',onclick:function(e){e.stopPropagation();openSend(c.id);}},'Enviar para Clientes'));
   return el;
 }
@@ -639,6 +675,11 @@ function moveTo(id,col){
   var c=clone(S.cards[id]);if(!c||c.col===col)return;
   c.col=col;c.colManual=true;c.movedAt=new Date().toISOString();
   if(col==='pagos'&&!c.dataPag)c.dataPag=todayStr();
+  if(col==='pagos'&&!c.mesCom){
+    var pm=(c.dataPag||'').slice(0,7);
+    if(confirm('A comissão deste cliente cai em '+mesRefLabel(pm)+'?\n\nOK = sim.\nCancelar = abrir o card para escolher o mês.')){c.mesCom=pm;}
+    else{saveCard(c);renderAll();editCard(clone(c),false);return;}
+  }
   saveCard(c);renderAll();
 }
 function renderBoard(){
@@ -660,7 +701,7 @@ function renderBoard(){
     var head=h('header',null,
       h('h2',null,h('span',null,k.nome),h('span',{class:'cnt'},list.length)),
       h('div',{class:'sums'},h('div',null,h('small',null,'Contratos'),h('b',null,money(sums.v))),h('div',null,h('small',null,'Comissão'),h('b',null,money(sums.k)))),
-      k.id==='pagos'?h('div',{class:'hint'},'Soma do mês de '+mesRefLabel(S.month)):null);
+      k.id==='pagos'?h('div',{class:'hint'},'Comissão que cai em '+mesRefLabel(S.month)):null);
     head.title=k.dica;
     if(k.id==='pagos'){
       head.append(h('label',{class:'hint',style:'display:flex;gap:6px;align-items:center;margin-top:4px'},
@@ -733,7 +774,7 @@ function colFromChk(c){
 function blank(){
   var now=new Date().toISOString();
   return {id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),key:'',origem:'manual',nome:'',cpf:'',telefone:'',bancoOrigem:'',tabela:'',
-    valor:0,valorLiquido:0,parcela:0,prazo:'',nContrato:'',obs:'',codPort:'',codRefin:'',stDig:'',subStatus:'',dataDig:todayStr(),dataPag:'',
+    valor:0,valorLiquido:0,parcela:0,prazo:'',nContrato:'',obs:'',codPort:'',codRefin:'',stDig:'',subStatus:'',dataDig:todayStr(),dataPag:'',mesCom:'',
     perc:null,comManual:null,pacote:'',modalidade:S.cfg.defModalidade,tipoOp:'PORTABILIDADE',banco:S.cfg.defBanco,promotora:'',
     col:'andamento',colManual:true,movedAt:now,chk:{},dFormal:'',dPrevisao:'',dRetorno:'',dQuit:'',benef:'',enviado:null};
 }
@@ -765,7 +806,8 @@ function editCard(d,isNew){
     fld('Banco / financeira',sel(d,'banco',S.cfg.lists.bancos,'Selecione...'),'Onde fica a parcela'),
     fld('Banco portado',txt(d,'bancoOrigem','text',{ph:'Ex: PAN'}),'De onde a portabilidade saiu. Vai junto para o CLIENTES'),
     fld('Promotora',sel(d,'promotora',S.cfg.lists.promotoras,'Nenhuma')),
-    fld('Data de digitação',txt(d,'dataDig','date')),fld('Data pagamento ao cliente',txt(d,'dataPag','date'))));
+    fld('Data de digitação',txt(d,'dataDig','date')),fld('Data pagamento ao cliente',txt(d,'dataPag','date'),'Só informação: quando o cliente recebeu'),
+    fld('Mês que recebo a comissão',txt(d,'mesCom','month'),'É este mês que conta na meta e em Pagos no mês. Vazio = mês do pagamento ao cliente',!d.mesCom&&d.col==='pagos')));
   var secAnd=h('div',{class:'sec'},h('h3',null,'Andamento'),h('div',{class:'grid'},
     fld('Coluna do quadro',(function(){var s=h('select',{onchange:function(e){d.col=e.target.value;d.colManual=true;}},
       COLS.map(function(k){return h('option',{value:k.id},k.nome);}).concat([h('option',{value:'canceladas'},'Cancelada')]));s.value=d.col;return s;})()),
@@ -804,6 +846,11 @@ function editCard(d,isNew){
     var ahead=colFromChk(d);
     if(ahead&&ORDER.indexOf(ahead)>ORDER.indexOf(d.col)&&d.col!=='canceladas'){d.col=ahead;d.colManual=true;}
     if(d.col==='pagos'&&!d.dataPag)d.dataPag=todayStr();
+    if(d.col==='pagos'&&!d.mesCom){
+      var pm=(d.dataPag||'').slice(0,7);
+      if(!confirm('A comissão deste cliente cai em '+mesRefLabel(pm)+'?\n\nOK = sim, conta em '+mesRefLabel(pm)+'.\nCancelar = voltar e escolher o mês em "Mês que recebo a comissão".'))return;
+      d.mesCom=pm;
+    }
     var old=S.cards[d.id];
     if(!old||old.col!==d.col||JSON.stringify(old.chk)!==JSON.stringify(d.chk))d.movedAt=new Date().toISOString();
     if(padrao&&d.tabela&&d.perc){S.cfg.pctPorTabela[norm(d.tabela)]=Number(d.perc);saveCfg();}
@@ -816,15 +863,15 @@ function editCard(d,isNew){
 /* ---------- envio manual para o CLIENTES ---------- */
 function lancOf(d){
   var com=calcCom(d);
-  return {DATA_DIG:d.dataDig||'',DATA_PG:d.dataPag||'',DATA_COMISSAO_REC:'',NOME_CLIENTE:d.nome,STATUS:'ABERTO',MODALIDADE:d.modalidade,
+  return {DATA_DIG:d.dataDig||'',DATA_PG:d.dataPag||'',DATA_COMISSAO_REC:'',MES_COMISSAO:monthOf(d),NOME_CLIENTE:d.nome,STATUS:'ABERTO',MODALIDADE:d.modalidade,
     TIPO_OP:d.tipoOp,VALOR_CLIENTE:Number(d.valor)||0,PERC_COMISSAO:d.perc||0,COMISSAO:com,OPERACAO:d.nContrato||d.codRefin||'',
-    BANCO:d.banco,BANCO_PORTADO:d.bancoOrigem||'',PROMOTORA:d.promotora||'Nenhuma',PACT_FIXO:Number(d.pacote)||0,MES_REF:mesRefLabel((d.dataPag||'').slice(0,7)),
+    BANCO:d.banco,BANCO_PORTADO:d.bancoOrigem||'',PROMOTORA:d.promotora||'Nenhuma',PACT_FIXO:Number(d.pacote)||0,MES_REF:mesRefLabel(monthOf(d)),
     CPF:d.cpf||'',TELEFONE:d.telefone||'',N_CONTRATO:d.nContrato||'',PRAZO:d.prazo||'',PARCELA:Number(d.parcela)||0,OBS:d.obs||''};
 }
 function openSend(id){
   var d=clone(S.cards[id]);if(!d)return;
   if(!d.dataPag)d.dataPag=todayStr();
-  var mes=h('input',{type:'month',value:(d.dataPag||'').slice(0,7),oninput:function(e){mesV=e.target.value;}});var mesV=(d.dataPag||'').slice(0,7);
+  var mes=h('input',{type:'month',value:monthOf(d),oninput:function(e){mesV=e.target.value;}});var mesV=monthOf(d);
   function need(v){return v===''||v===null||v===undefined||v===0;}
   var body=[h('div',{class:'notice'},h('span',null,'Confira os dados abaixo. Tudo já veio do card; só falta completar o que estiver em amarelo.')),
     h('div',{class:'grid'},
@@ -840,7 +887,7 @@ function openSend(id){
       fld('% de comissão',txt(d,'perc','number',{nullable:true}),null,need(d.perc)),
       fld('Comissão (R$)',txt(d,'comManual','number',{nullable:true,ph:'Automática: '+money(calcCom(d))})),
       fld('Pacote fixo (R$)',txt(d,'pacote','number',{nullable:true})),
-      fld('Mês de referência',mes),
+      fld('Mês que recebo a comissão',mes,'Conta na meta e no Resumo deste mês'),
       fld('CPF',txt(d,'cpf','text')),fld('Telefone',txt(d,'telefone','text')),fld('Nº do contrato',txt(d,'nContrato','text')),
       fld('Prazo (meses)',txt(d,'prazo','text')),fld('Valor da parcela (R$)',txt(d,'parcela','number')),fld('Observação',txt(d,'obs','text')))];
   openModal('Enviar para Clientes: '+(d.nome||''),body,[
@@ -857,7 +904,7 @@ function openSend(id){
         if(!res||!res.ok){toast('Não consegui lançar no CLIENTES: '+((res&&res.msg)||'erro')+'. Nada foi alterado.');return;}
         l.ID_CLIENTES=res.id;
       }
-      d.enviado={em:todayStr(),mes:mesV,lanc:l};d.perc=d.perc||null;
+      d.mesCom=mesV;d.enviado={em:todayStr(),mes:mesV,lanc:l};d.perc=d.perc||null;
       saveCard(d);renderAll();if(PAR)showSentOk(d);else showSent(d);
     }},'Confirmar envio')]);
 }
