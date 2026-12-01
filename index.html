@@ -2410,10 +2410,11 @@ html { scroll-behavior: smooth; }
         </select>
       </div>
       <div class="form-grupo">
-        <label>Mês de Referência *</label>
-        <select id="f-mes-ref">
+        <label>Mês da comissão (conta na meta) *</label>
+        <select id="f-mes-ref" onchange="_avisoMesRef('f')">
           <option value="">Carregando...</option>
         </select>
+        <div id="f-mes-ref-hint" style="font-size:.72rem;margin-top:3px;"></div>
       </div>
     </div>
 
@@ -3032,7 +3033,7 @@ html { scroll-behavior: smooth; }
       </div>
       <div class="form-grupo">
         <label>Dt. Comissão Recebida</label>
-        <input type="date" id="e-data-comissao-rec">
+        <input type="date" id="e-data-comissao-rec" onchange="onDataComissaoRecEditChange()">
       </div>
       <div class="form-grupo" style="grid-column:1/-1;">
         <label>Nome do Cliente *</label>
@@ -3089,8 +3090,9 @@ html { scroll-behavior: smooth; }
         </select>
       </div>
       <div class="form-grupo">
-        <label>Mês de Referência</label>
-        <input type="text" id="e-mes-ref" placeholder="Ex: JULHO2026">
+        <label>Mês da comissão (conta na meta)</label>
+        <input type="text" id="e-mes-ref" placeholder="Ex: JULHO2026" oninput="_avisoMesRef('e')">
+        <div id="e-mes-ref-hint" style="font-size:.72rem;margin-top:3px;"></div>
       </div>
     </div>
 
@@ -5654,6 +5656,42 @@ function stateMonthToMesRef(stateMonth) {
   return MESES_CHAVES[mes] + ano;
 }
 
+// Mês (chave BS, ex: DEZEMBRO2026) em que a COMISSÃO caiu, a partir da data de recebimento (AAAA-MM-DD)
+function mesRefDeData(iso) {
+  const m = /^(\d{4})-(\d{2})/.exec(String(iso||''));
+  if(!m) return '';
+  const i = parseInt(m[2],10) - 1;
+  return (i < 0 || i > 11) ? '' : MESES_CHAVES[i] + m[1];
+}
+function _nomeMesRef(k) { return (typeof MESES !== 'undefined' && MESES[k]) || k || ''; }
+// Aviso embaixo do campo "Mês da comissão" (p = 'f' no Lançar, 'e' na Edição)
+function _avisoMesRef(p) {
+  const hint = document.getElementById(p+'-mes-ref-hint');
+  if(!hint) return;
+  const mes = String(document.getElementById(p+'-mes-ref')?.value || '').trim().toUpperCase();
+  const dt  = document.getElementById(p+'-data-comissao-rec')?.value || '';
+  const k   = mesRefDeData(dt);
+  if(!mes) { hint.textContent = ''; return; }
+  if(dt && k && k !== mes) {
+    hint.style.color = '#b45309';
+    hint.textContent = '⚠️ A comissão caiu em ' + _nomeMesRef(k) + ', mas está contando em ' + _nomeMesRef(mes) + '.';
+  } else if(dt) {
+    hint.style.color = '#15803d';
+    hint.textContent = '✅ Conta na meta de ' + _nomeMesRef(mes) + ' (mês em que a comissão caiu).';
+  } else {
+    hint.style.color = '#6b7280';
+    hint.textContent = 'Ainda não recebida: conta em ' + _nomeMesRef(mes) + ' (previsão). Ao preencher a data de recebimento, o mês acompanha a data.';
+  }
+}
+// Confirma quando a data de recebimento e o mês da comissão não batem (retorna true = pode salvar)
+function _confirmaMesComissao(dt, mes) {
+  const k = mesRefDeData(dt), m = String(mes||'').trim().toUpperCase();
+  if(!dt || !k || !m || k === m) return true;
+  return confirm('⚠️ A comissão foi recebida em ' + _nomeMesRef(k) + ', mas está contando em ' + _nomeMesRef(m) + '.\n\n' +
+    'Para contar na meta do mês em que ela caiu, escolha ' + _nomeMesRef(k) + ' em "Mês da comissão".\n\n' +
+    'OK = salvar assim mesmo (conta em ' + _nomeMesRef(m) + ').\nCancelar = voltar e corrigir.');
+}
+
 // Retorna a chave BS do mês ativo no seletor superior
 function getMesRefAtivo() {
   return stateMonthToMesRef(state.month);
@@ -6637,7 +6675,13 @@ function renderResumo() {
   const labelPeriodo = mesFinal === 'todos' || !mesFinal ? 'Todos os meses' : (MESES[mesFinal] || mesFinal);
   const agora = new Date();
   const hhmm = agora.getHours().toString().padStart(2,'0')+':'+agora.getMinutes().toString().padStart(2,'0');
-  document.getElementById('resumo-periodo').textContent = labelPeriodo + ' · ' + dados.length + ' contrato' + (dados.length!==1?'s':'') + ' · Atualizado às ' + hhmm;
+  let _avisoMes = '';
+  if(mesFinal && mesFinal !== 'todos') {
+    const _n = todosLancamentos.filter(r => r.data_comissao_rec && String(r.mes_ref||'').toUpperCase() !== mesRefDeData(r.data_comissao_rec) &&
+      (r.mes_ref === mesFinal || mesRefDeData(r.data_comissao_rec) === mesFinal)).length;
+    if(_n) _avisoMes = ' · ⚠️ ' + _n + ' com mês diferente da data de recebimento';
+  }
+  document.getElementById('resumo-periodo').textContent = labelPeriodo + ' · ' + dados.length + ' contrato' + (dados.length!==1?'s':'') + ' · Atualizado às ' + hhmm + _avisoMes;
   renderBarras(dados,'grafico-produto',true);
   renderBarras(dados,'grafico-banco',false);
   renderRecentes(dados);
@@ -6877,7 +6921,12 @@ function renderTabela() {
       // Linha de datas
       let datasHTML = `Dig: ${r.data_dig || '—'}`;
       if(r.data_pg)          datasHTML += ` · Pg: ${r.data_pg}`;
-      if(r.data_comissao_rec) datasHTML += ` · Com: ${r.data_comissao_rec}`;
+      if(r.data_comissao_rec) {
+        datasHTML += ` · Com: ${r.data_comissao_rec}`;
+        const _kRec = mesRefDeData(r.data_comissao_rec);
+        if(_kRec && _kRec !== String(r.mes_ref||'').toUpperCase())
+          datasHTML += ` · <span style="color:#b45309;font-weight:700" title="A comissão caiu em ${_nomeMesRef(_kRec)}, mas conta em ${_nomeMesRef(r.mes_ref)}">⚠ conta em ${_nomeMesRef(r.mes_ref)}</span>`;
+      }
 
       // Segundo campo do body: banco + promotora
       const bancoProm = promotora && promotora !== banco
@@ -6995,9 +7044,20 @@ function onDataComissaoRecChange() {
   if(!fst || !fdt) return;
   if(fdt.value) {
     fst.value = 'PAGO';
+    // o mês da comissão acompanha a data em que ela caiu (só se o mês existir na lista)
+    const k = mesRefDeData(fdt.value), selM = document.getElementById('f-mes-ref');
+    if(k && selM && [...selM.options].some(o => o.value === k)) selM.value = k;
   } else {
     fst.value = 'ABERTO';
   }
+  _avisoMesRef('f');
+}
+// Edição: a data de recebimento muda o mês da comissão
+function onDataComissaoRecEditChange() {
+  const dt = document.getElementById('e-data-comissao-rec')?.value || '';
+  const k = mesRefDeData(dt), el = document.getElementById('e-mes-ref');
+  if(k && el) el.value = k;
+  _avisoMesRef('e');
 }
 
 function calcularComissao() {
@@ -7473,6 +7533,9 @@ function salvarLancamento(proximoLancamento) {
     if(!ok) return;
   }
 
+  // Mês da comissão x data em que ela caiu
+  if(!_confirmaMesComissao(dataComissaoVal, document.getElementById('f-mes-ref')?.value)) return;
+
   const valor = parseBRL(document.getElementById('f-valor')?.value);
   const perc  = parseBRL(document.getElementById('f-perc')?.value);
   const pact  = parseBRL(document.getElementById('f-pact-fixo')?.value);
@@ -7685,6 +7748,7 @@ function abrirModal(idx) {
   document.getElementById('e-pact-fixo').value=_brl(r.pact_fixo);
   document.getElementById('e-status').value=r.status||r.status_comissao||'PAGO';
   document.getElementById('e-mes-ref').value=r.mes_ref||'';
+  _avisoMesRef('e');
   // Reset flag manual e visual do botão
   const eflag = document.getElementById('e-comissao-manual-flag');
   const ebtn  = document.getElementById('btn-e-comissao-manual');
@@ -7729,6 +7793,7 @@ async function deletarDoModal() {
 }
 
 function salvarEdicao() {
+  if(!_confirmaMesComissao(document.getElementById('e-data-comissao-rec').value, document.getElementById('e-mes-ref').value)) return;
   const row={
     id:document.getElementById('e-id').value||('BS_EDIT_'+Date.now()),
     data_dig:document.getElementById('e-data-dig').value,
